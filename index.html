@@ -67,6 +67,10 @@ nav.bas button[aria-selected=true]{color:var(--brand);background:var(--brand-sof
 .verdict{border-radius:14px;padding:12px 14px;font-weight:600;display:flex;gap:10px;align-items:flex-start;margin:10px 0}
 .verdict .ico{font-size:22px;line-height:1.1}
 .v-bon{background:var(--brand-soft)}.v-attends{background:var(--warn-soft)}.v-info{background:var(--info-soft)}
+.lien-x{background:none;border:0;padding:4px 0;margin:2px 0 0;color:var(--mute,#6b7280);font-size:12.5px;text-decoration:underline;min-height:0;width:auto;font-weight:400;cursor:pointer}
+.coches{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin:4px 0 10px}
+.coche{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;padding:6px 0;color:inherit}
+.coche input{width:20px;height:20px;flex:0 0 auto;margin:0}
 .prixbloc{border:2px solid var(--brand);border-radius:16px;padding:14px;margin-top:4px}
 .etiquette{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
 .big{font:700 44px/1 "Inter Tight",sans-serif;margin:4px 0}
@@ -115,6 +119,10 @@ li.article .paye input{padding:8px;text-align:right}
   <label for="magasin">Ton épicerie habituelle (facultatif)</label>
   <input id="magasin" list="magasins" placeholder="ex. IGA, Metro, Super C">
   <datalist id="magasins"><option>IGA</option><option>Metro</option><option>Super C</option><option>Maxi</option><option>Walmart</option><option>Provigo</option><option>Tigre Géant</option><option>Costco</option></datalist>
+  <details id="mesMagasinsBloc" style="margin-top:12px"><summary>🏪 Mes magasins <span class="mute" id="mesMagasinsResume"></span></summary>
+    <p class="mute" style="margin:6px 0">Décoche les magasins qui ne sont pas près de chez toi : ils n'apparaîtront plus nulle part.</p>
+    <div id="mesMagasins"><p class="mute">Entre ton code postal d'abord.</p></div>
+  </details>
   <label for="avecMaxi">As-tu un Maxi près de chez toi?</label>
   <select id="avecMaxi"><option value="1">Oui : regrouper mes achats au Maxi (Imbattable)</option><option value="0">Non</option></select>
   <button class="primaire" id="reglagesOk" style="margin-top:14px">C'est parti</button>
@@ -252,6 +260,14 @@ const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 let panier = lire("panier", []);
+/* Magasins que tu as masqués (pas près de chez toi) : retirés partout. */
+const exclus = () => lire("exclus", []);
+const estExclu = m => exclus().includes(norm(m));
+function exclure(m, oui = true) {
+  const k = norm(m), l = exclus().filter(x => x !== k);
+  if (oui) l.push(k);
+  ecrire("exclus", l);
+}
 let courant = null, dernieresOffres = [], derniereRecherche = null;
 
 $("cp").value = lire("cp", "");
@@ -260,8 +276,38 @@ function majLieu() {
   const m = lire("magasin", "");
   $("lieuChip").textContent = cp ? `📍 ${cp.slice(0, 3)} ${cp.slice(3)}${m ? " · " + m : ""}` : "📍 Où es-tu?";
 }
+let marchandsZone = null;
+async function dessinerMesMagasins() {
+  const z = $("mesMagasins"); if (!z) return;
+  const cp = String(lire("cp", "")).replace(/\s/g, "").toUpperCase();
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) return;
+  if (!marchandsZone || marchandsZone.cp !== cp) {
+    try {
+      const d = await (await fetch(`https://backflipp.wishabi.com/flipp/flyers?locale=fr-ca&postal_code=${cp}`)).json();
+      const epic = new Set(), autres = new Set();
+      for (const f of d.flyers || []) ((f.categories || []).includes("Groceries") ? epic : autres).add(f.merchant);
+      marchandsZone = { cp, epic: [...epic].sort((a, b) => a.localeCompare(b)), autres: [...autres].filter(m => !epic.has(m)).sort((a, b) => a.localeCompare(b)) };
+    } catch { z.innerHTML = `<p class="mute">Impossible de charger la liste. Réessaie.</p>`; return; }
+  }
+  const case_ = m => `<label class="coche"><input type="checkbox" data-monmagasin="${esc(m)}" ${estExclu(m) ? "" : "checked"}> ${esc(m)}</label>`;
+  z.innerHTML = `<b style="font-size:14px">Épiceries</b><div class="coches">${marchandsZone.epic.map(case_).join("")}</div>`
+    + (marchandsZone.autres.length ? `<b style="font-size:14px">Pharmacies et autres</b><div class="coches">${marchandsZone.autres.map(case_).join("")}</div>` : "");
+  const n = exclus().length;
+  $("mesMagasinsResume").textContent = n ? `· ${n} masqué${n > 1 ? "s" : ""}` : "";
+}
+document.addEventListener("change", e => {
+  const c = e.target.closest("[data-monmagasin]"); if (!c) return;
+  exclure(c.dataset.monmagasin, !c.checked);
+  const n = exclus().length; $("mesMagasinsResume").textContent = n ? `· ${n} masqué${n > 1 ? "s" : ""}` : "";
+  if (derniereRecherche) afficher(...derniereRecherche);
+});
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-mesmagasins]")) return;
+  e.preventDefault(); ouvrirReglages(false); $("mesMagasinsBloc").open = true;
+});
 function ouvrirReglages(premiere) {
   $("reglages").hidden = false;
+  dessinerMesMagasins();
   $("reglagesTitre").textContent = premiere ? "Bienvenue! Où fais-tu ton épicerie?" : "Mes réglages";
   $("reglagesOk").textContent = premiere ? "C'est parti" : "Enregistrer";
   window.scrollTo(0, 0);
@@ -272,13 +318,24 @@ $("reglagesOk").addEventListener("click", () => {
   if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) { $("cp").focus(); $("cp").setCustomValidity("Code postal complet, ex. J0K 2Y0"); $("cp").reportValidity(); return; }
   $("cp").setCustomValidity("");
   ecrire("cp", cp); ecrire("magasin", $("magasin").value.trim()); ecrire("avecMaxi", $("avecMaxi").value);
+  if (circListe && !circOuverte) afficherMagasins();
   $("reglages").hidden = true; majLieu(); circListe = null; dessinerPanier();
   if (derniereRecherche) afficher(...derniereRecherche);
 });
 $("magasin").value = lire("magasin", "");
-$("cp").addEventListener("change", () => ecrire("cp", $("cp").value));
+$("cp").addEventListener("change", () => { ecrire("cp", $("cp").value.replace(/\s/g, "").toUpperCase()); dessinerMesMagasins(); });
 $("magasin").addEventListener("change", () => { ecrire("magasin", $("magasin").value); majLieu(); });
 const statut = t => { $("statut").textContent = t; };
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-exclure]"); if (!b) return;
+  const m = b.dataset.exclure;
+  exclure(m);
+  if (derniereRecherche) afficher(...derniereRecherche);
+  if (circListe && !circOuverte) afficherMagasins();
+  dessinerMesMagasins();
+  statut(`${m} est masqué. Pour le remettre : touche 📍 en haut, « Mes magasins ».`);
+  $("statut").scrollIntoView({ block: "nearest" });
+});
 
 /* Conditions qui rendent un prix non comparable à un prix unitaire simple. */
 function conditions(o) {
@@ -417,7 +474,7 @@ async function chargerHistorique() {
 let produitCourant = null;
 function historiquePour(requete) {
   if (!historique) return null;
-  const lignes = pertinentes(historique.articles.map(a => ({ ...a, nom: a.n })), requete, produitCourant);
+  const lignes = pertinentes(historique.articles.filter(a => !estExclu(a.m)).map(a => ({ ...a, nom: a.n })), requete, produitCourant);
   if (!lignes.length) return null;
   const res = { depuis: historique.depuis, avenir: [] };
   for (const k of ["j30", "j90", "j365"]) {
@@ -533,6 +590,8 @@ function detailsHistorique(a) {
 }
 
 function afficher(produit, requete, toutes) {
+  derniereRecherche = [produit, requete, toutes];
+  toutes = toutes.filter(o => !estExclu(o.magasin));
   const offres = toutes.filter(o => !o.avenir);
   const magasin = norm($("magasin").value);
   const simples = offres.filter(o => !o.cond.length);
@@ -555,6 +614,7 @@ function afficher(produit, requete, toutes) {
       <div class="etiquette">Meilleur prix autour de toi</div>
       <div class="big">${argent(meilleur.prix)}</div>
       <div><b>chez ${esc(meilleur.magasin)}</b> <span class="mute">· jusqu'au ${dateCourte(meilleur.jusqua)}</span> ${unite(meilleur)}</div>
+      <button class="lien-x" data-exclure="${esc(meilleur.magasin)}">Pas de ${esc(meilleur.magasin)} près de chez moi</button>
       <div class="mute" style="font-size:13px;margin-top:2px">${esc(meilleur.nom)}</div>
       <div>${meilleur.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}${imb ? `<span class="tag vert">🏷️ Le Maxi peut l'égaler</span>` : ""}</div>
       <button class="primaire" data-ajout="${idx(meilleur)}" style="margin-top:12px">🛒 Ajouter à ma liste</button>
@@ -575,7 +635,7 @@ function afficher(produit, requete, toutes) {
     <p id="souhaitInfo" class="mute" aria-live="polite"></p>`;
 
   const autres = offres.filter(o => o !== meilleur).sort((a, b) => a.prix - b.prix).slice(0, 8);
-  if (autres.length) h += `<details><summary>Comparer les magasins (${autres.length + 1})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br><span class="mute">${esc(o.nom)}</span><br>${unite(o)}</span><span style="text-align:right"><b>${argent(o.prix)}</b><br><button class="petit alt" data-ajout="${idx(o)}" style="margin-top:4px">Ajouter</button></span></li>`).join("")}</ul></details>`;
+  if (autres.length) h += `<details><summary>Comparer les magasins (${autres.length + 1})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br><span class="mute">${esc(o.nom)}</span><br>${unite(o)}</span><br><button class="lien-x" data-exclure="${esc(o.magasin)}">Pas près de chez moi</button></span><span style="text-align:right"><b>${argent(o.prix)}</b><br><button class="petit alt" data-ajout="${idx(o)}" style="margin-top:4px">Ajouter</button></span></li>`).join("")}</ul></details>`;
 
   const parUnite = offres.filter(o => prixUnite(o) && !o.cond.length);
   const typeDominant = ["masse", "volume", "unite"].map(t => [t, parUnite.filter(o => prixUnite(o).type === t)]).sort((x, y) => y[1].length - x[1].length)[0];
@@ -618,7 +678,7 @@ function creerAlerte(requete) {
   const max = parseFloat(String($("prixAlerte").value).replace(",", "."));
   if (!Number.isFinite(max) || max <= 0) { $("souhaitInfo").textContent = "Entre un prix, ex. 3,99."; return; }
   const recherche = motsAlerte(requete);
-  window.open(lienCommande({ action: "ajouter", recherche, prix_max: max }, `Alerte : ${recherche} à ${max.toFixed(2)} $ ou moins`), "_blank", "noopener");
+  window.open(lienCommande({ action: "ajouter", recherche, prix_max: max, ...(exclus().length ? { exclus: exclus() } : {}) }, `Alerte : ${recherche} à ${max.toFixed(2)} $ ou moins`), "_blank", "noopener");
   const liste = lire("souhaits", []).filter(x => x.recherche !== recherche);
   liste.push({ recherche, prix_max: max, date: auj() }); ecrire("souhaits", liste);
   $("formAlerte").hidden = true;
@@ -867,12 +927,14 @@ function afficherMagasins() {
   $("circFiltres").hidden = false;
   document.querySelectorAll("#circFiltres [data-cat]").forEach(b => b.classList.toggle("alt", b.dataset.cat !== circCat));
   const jour = auj();
-  const liste = circListe.filter(f => !circCat || (f.categories || []).includes(circCat))
+  const masques = [...new Set(circListe.filter(f => estExclu(f.merchant)).map(f => f.merchant))];
+  const liste = circListe.filter(f => !estExclu(f.merchant) && (!circCat || (f.categories || []).includes(circCat)))
     .sort((x, y) => (x.merchant || "").localeCompare(y.merchant || "") || (x.valid_from || "").localeCompare(y.valid_from || ""));
   $("circContenu").innerHTML = liste.length ? `<div class="cartes">${liste.map(f => {
     const avenir = (f.valid_from || "").slice(0, 10) > jour, n = dansPanier(f.merchant);
     return `<button class="carte" data-flyer="${f.id}"><img loading="lazy" alt="" src="${esc(https(f.thumbnail_url))}"><b>${esc(f.merchant)}</b>${f.name && norm(f.name) !== norm(f.merchant) ? `<span class="mute" style="font-size:13px">${esc(f.name)}</span>` : ""}<span class="mute">${avenir ? `<span class="tag">à venir</span> dès le ${dateCourte(f.valid_from.slice(0, 10))}` : `jusqu'au ${dateCourte((f.valid_to || "").slice(0, 10))}`}</span>${n ? `<span class="gain">${n} dans ton panier</span>` : ""}</button>`;
   }).join("")}</div>` : `<p class="mute">Aucune circulaire dans cette catégorie.</p>`;
+  if (masques.length) $("circContenu").insertAdjacentHTML("beforeend", `<p class="mute" style="margin-top:12px">Masqués (pas près de chez toi) : ${masques.map(esc).join(", ")}. <a href="#" data-mesmagasins>Modifier</a></p>`);
 }
 async function ouvrirCirculaire(id) {
   const f = circListe.find(x => String(x.id) === String(id)); if (!f) return;
