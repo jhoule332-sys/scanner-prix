@@ -116,7 +116,10 @@ li.article .paye input{padding:8px;text-align:right}
 <section id="reglages" hidden>
   <h2 id="reglagesTitre">Où fais-tu ton épicerie?</h2>
   <p class="mute" id="reglagesIntro">Pour trouver les circulaires autour de toi. Ces infos restent dans ton téléphone.</p>
-  <label for="cp">Ton code postal</label>
+  <label for="modePos">Trouver les magasins proches de…</label>
+  <select id="modePos"><option value="gps">📡 Là où je suis (position du téléphone)</option><option value="maison">🏠 Chez moi (mon code postal)</option></select>
+  <p class="mute" id="posInfo" style="font-size:13px;margin:4px 0 0"></p>
+  <label for="cp">Ton code postal (maison)</label>
   <input id="cp" autocomplete="postal-code" placeholder="ex. J0K 2Y0" maxlength="7">
   <label for="magasin">Ton épicerie habituelle (facultatif)</label>
   <input id="magasin" list="magasins" placeholder="ex. IGA, Metro, Super C">
@@ -275,18 +278,63 @@ const ALIAS = {   // nom Flipp → noms possibles sur la carte
   "familiprix clinique": ["familiprix"], "familiprix extra": ["familiprix"], "familiprix sante": ["familiprix"],
   "uniprix sante": ["uniprix"], "horizon sante": ["horizon sante", "pharmacie horizon"], "acces pharma": ["acces pharma"],
   "jean coutu": ["jean coutu"], "brunet": ["brunet"], "proxim": ["proxim"],
-  "metro": ["metro"], "super c": ["super c"], "iga": ["iga"], "maxi": ["maxi"], "provigo": ["provigo"],
+  "couche tard": ["couche tard", "circle k"], "metro": ["metro", "metro plus"], "super c": ["super c"], "iga": ["iga"], "maxi": ["maxi"], "provigo": ["provigo"],
 };
 const noms = m => { const k = norm(m); return ALIAS[k] || [k.replace(/^(les?|la|l) /, "")]; };
 const rayon = () => Number(lire("rayon", 25)) || 25;
-const autour = () => { const a = lire("autour", null); const cp = String(lire("cp", "")).replace(/\s/g, "").toUpperCase(); return a && a.cp === cp ? a : null; };
+/* Position : « gps » = là où tu es (le téléphone), « maison » = ton code postal. */
+const cpMaison = () => String(lire("cp", "")).replace(/\s/g, "").toUpperCase();
+const modeGps = () => lire("mode", "gps") === "gps";
+const posGps = () => { const p = lire("pos", null); return modeGps() && p && Date.now() - p.quand < 6 * 3600e3 ? p : null; };
+const cpActif = () => posGps()?.cp || cpMaison();
+const autour = () => { const a = lire("autour2", null); return a && a.cp === cpActif() ? a : null; };
+const distKm = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dn = r(b.lon - a.lon); return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2)); };
+function origine() { const p = posGps(); if (p) return p; const a = autour(); return a ? { lat: a.lat, lon: a.lon, lieu: a.lieu } : null; }
+let localisation = null;
+async function localiser(force = false) {
+  if (!modeGps() || !navigator.geolocation) return null;
+  if (localisation) return localisation;
+  localisation = (async () => {
+    const pos = await new Promise((ok, non) => navigator.geolocation.getCurrentPosition(ok, non, { enableHighAccuracy: false, maximumAge: 5 * 60e3, timeout: 15e3 }));
+    const ici = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+    const avant = lire("pos", null);
+    let p = avant && distKm(avant, ici) < 2 && !force ? { ...avant, ...ici } : null;
+    if (!p) {   // déplacé : on retrouve le code postal et la ville (OpenStreetMap)
+      const g = await (await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${ici.lat}&lon=${ici.lon}&format=json&zoom=18&addressdetails=1`)).json();
+      const ad = g.address || {}, cp = String(ad.postcode || "").replace(/\s/g, "").toUpperCase();
+      p = { ...ici, cp: /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp) ? cp : (avant?.cp || cpMaison()), lieu: ad.city || ad.town || ad.village || ad.municipality || "" };
+    }
+    p.quand = Date.now();
+    const change = p.cp !== cpActif() || !lire("pos", null);
+    ecrire("pos", p);
+    if (!cpMaison()) { ecrire("cp", p.cp); $("cp").value = `${p.cp.slice(0, 3)} ${p.cp.slice(3)}`; }
+    return { p, change };
+  })();
+  try { return await localisation; } finally { localisation = null; }
+}
+async function suivrePosition() {
+  try {
+    const r = await localiser();
+    if (!r) return;
+    if (r.change) { circListe = null; if (!autour()) await chargerAutour(); }
+    rafraichirTout();
+    if (r.change && typeof circVueActive === "function" && circVueActive()) chargerCirculaires();
+  } catch (e) {
+    if (e && e.code === 1) { ecrire("mode", "maison"); $("modePos").value = "maison"; majLieu(); }   // permission refusée
+  }
+}
 const choixManuels = () => { const c = lire("choixMagasins", null); if (c) return c; const o = {}; for (const k of lire("exclus", [])) o[k] = false; return o; };
-function infoMagasin(m) { return autour()?.par?.[norm(m)] || null; }
+function infoMagasin(m) {
+  const l = autour()?.par?.[norm(m)], o = origine(); if (!l || !o) return null;
+  let best = null;
+  for (const x of l) { const d = distKm(o, x); if (!best || d < best.km) best = { ...x, km: Math.round(d * 10) / 10 }; }
+  return best;
+}
 function estExclu(m) {
   const k = norm(m), c = choixManuels();
   if (k in c) return !c[k];
   const a = autour(); if (!a || SANS_MAGASIN.test(k) || !(a.verifiables || []).includes(k)) return false;
-  const i = a.par[k];
+  const i = infoMagasin(m);
   return !i || i.km > rayon();
 }
 const exclus = () => [...new Set([...(autour()?.marchands || []), ...Object.keys(choixManuels())])].filter(estExclu).map(norm);
@@ -295,13 +343,18 @@ const km = m => { const i = infoMagasin(m); return i ? `${i.km < 10 ? i.km.toFix
 const itineraire = m => { const i = infoMagasin(m); return i ? `https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lon}` : ""; };
 
 async function chargerAutour(force = false) {
-  const cp = String(lire("cp", "")).replace(/\s/g, "").toUpperCase();
+  const cp = cpActif();
   if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) return null;
   const a = autour();
   if (!force && a && Date.now() - a.quand < 30 * 864e5) return a;
-  const geo = await (await fetch(`https://nominatim.openstreetmap.org/search?postalcode=${cp.slice(0, 3)}%20${cp.slice(3)}&country=ca&format=json&limit=1`)).json();
-  if (!geo[0]) throw new Error("code postal introuvable sur la carte");
-  const lat = +geo[0].lat, lon = +geo[0].lon, lieu = (geo[0].display_name || "").split(",")[1]?.trim() || "";
+  let lat, lon, lieu;
+  const p = posGps();
+  if (p && p.cp === cp) ({ lat, lon, lieu } = p);
+  else {
+    const geo = await (await fetch(`https://nominatim.openstreetmap.org/search?postalcode=${cp.slice(0, 3)}%20${cp.slice(3)}&country=ca&format=json&limit=1`)).json();
+    if (!geo[0]) throw new Error("code postal introuvable sur la carte");
+    lat = +geo[0].lat; lon = +geo[0].lon; lieu = (geo[0].display_name || "").split(",")[1]?.trim() || "";
+  }
   const fl = await (await fetch(`https://backflipp.wishabi.com/flipp/flyers?locale=fr-ca&postal_code=${cp}`)).json();
   const marchands = [...new Set((fl.flyers || []).map(f => f.merchant).filter(Boolean))];
   // On ne vérifie que les épiceries, pharmacies et dépanneurs (les quincailleries, meubles, etc. ne sont jamais masqués).
@@ -319,32 +372,32 @@ async function chargerAutour(force = false) {
     if (!elements) throw new Error("carte indisponible");
   }
   const d = { elements };
-  const dist = (la, lo) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(la - lat), dn = r(lo - lon); return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(r(lat)) * Math.cos(r(la)) * Math.sin(dn / 2) ** 2)); };
   const par = {};
   for (const e of d.elements || []) {
     const t = e.tags || {}, la = e.lat ?? e.center?.lat, lo = e.lon ?? e.center?.lon; if (la == null) continue;
     const textes = [t.brand, t.name].filter(Boolean).map(x => ` ${norm(x)} `);
     for (const m of marchands) {
       if (!noms(m).some(n => textes.some(x => x.includes(` ${n} `)))) continue;
-      const k = norm(m), kmx = Math.round(dist(la, lo) * 10) / 10;
-      if (!par[k] || kmx < par[k].km) par[k] = { km: kmx, lat: la, lon: lo, ville: t["addr:city"] || "", nom: t.name || m };
+      const k = norm(m);
+      if (distKm({ lat, lon }, { lat: la, lon: lo }) > 80) continue;
+      (par[k] ||= []).push({ lat: la, lon: lo, ville: t["addr:city"] || "" });
     }
   }
   const res = { cp, lat, lon, lieu, quand: Date.now(), marchands, verifiables, par };
-  ecrire("autour", res);
+  ecrire("autour2", res); localStorage.removeItem("autour");
   return res;
 }
 let courant = null, dernieresOffres = [], derniereRecherche = null;
 
 $("cp").value = lire("cp", "");
 function majLieu() {
-  const cp = String(lire("cp", "")).toUpperCase().replace(/\s/g, "");
-  const m = lire("magasin", "");
-  $("lieuChip").textContent = cp ? `📍 ${cp.slice(0, 3)} ${cp.slice(3)}${m ? " · " + m : ""}` : "📍 Où es-tu?";
+  const cp = cpMaison(), p = posGps(), m = lire("magasin", "");
+  const court = t => t.length > 14 ? t.slice(0, 13) + "…" : t;
+  $("lieuChip").textContent = p ? `📡 ${court(p.lieu || p.cp)}${m ? " · " + court(m) : ""}` : cp ? `🏠 ${cp.slice(0, 3)} ${cp.slice(3)}${m ? " · " + m : ""}` : "📍 Où es-tu?";
 }
 async function dessinerMesMagasins() {
   const z = $("mesMagasins"); if (!z) return;
-  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(String(lire("cp", "")).replace(/\s/g, "").toUpperCase())) return;
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cpActif())) return;
   let a = autour();
   if (!a) {
     z.innerHTML = `<p class="mute">⏳ Recherche des magasins autour de toi sur la carte… (quelques secondes)</p>`;
@@ -352,14 +405,14 @@ async function dessinerMesMagasins() {
     rafraichirTout(); return;
   }
   const c = choixManuels(), r = rayon();
-  const ligne = m => { const k = norm(m), i = a.par[k], manuel = k in c;
+  const ligne = m => { const k = norm(m), i = infoMagasin(m), manuel = k in c;
     return `<label class="coche mag"><input type="checkbox" data-monmagasin="${esc(m)}" ${estExclu(m) ? "" : "checked"}>
       <span><b>${esc(m)}</b><br><span class="mute">${i ? `${km(m)}${i.ville ? " · " + esc(i.ville) : ""}` : SANS_MAGASIN.test(k) ? "circulaire de marque" : (a.verifiables || []).includes(k) ? "aucun à moins de 60 km" : "distance non vérifiée"}${manuel ? " · ✋ ton choix" : ""}</span></span>
       ${i ? `<a href="${itineraire(m)}" target="_blank" rel="noopener" class="petitlien">Itinéraire</a>` : ""}</label>`; };
-  const tri = [...a.marchands].sort((x, y) => (a.par[norm(x)]?.km ?? 999) - (a.par[norm(y)]?.km ?? 999) || x.localeCompare(y));
+  const tri = [...a.marchands].sort((x, y) => (infoMagasin(x)?.km ?? 999) - (infoMagasin(y)?.km ?? 999) || x.localeCompare(y));
   const verif = m => (a.verifiables || []).includes(norm(m)) || norm(m) in c;
   const proches = tri.filter(m => verif(m) && !estExclu(m)), loin = tri.filter(m => verif(m) && estExclu(m)), autres = tri.filter(m => !verif(m));
-  z.innerHTML = `<p class="mute" style="margin:6px 0">Autour de <b>${esc(a.lieu || a.cp)}</b>, à ${r} km ou moins. Coche ou décoche pour changer.</p>
+  z.innerHTML = `<p class="mute" style="margin:6px 0">${posGps() ? "📡 Là où tu es" : "🏠 Autour de chez toi"} : <b>${esc(origine()?.lieu || a.lieu || a.cp)}</b>, à ${r} km ou moins. Coche ou décoche pour changer.</p>
     <b style="font-size:14px">✅ Montrés (${proches.length})</b><div>${proches.map(ligne).join("") || `<p class="mute">Aucun magasin dans ce rayon : agrandis-le.</p>`}</div>
     <details style="margin-top:8px"><summary style="font-size:14px">🚫 Masqués : trop loin ou introuvables (${loin.length})</summary><div>${loin.map(ligne).join("")}</div></details>
     ${autres.length ? `<details style="margin-top:8px"><summary style="font-size:14px">🛠️ Autres commerces : quincailleries, meubles… (${autres.length})</summary><div>${autres.map(ligne).join("")}</div></details>` : ""}
@@ -390,14 +443,26 @@ function ouvrirReglages(premiere) {
 $("lieuChip").addEventListener("click", () => $("reglages").hidden ? ouvrirReglages(false) : ($("reglages").hidden = true));
 $("reglagesOk").addEventListener("click", () => {
   const cp = $("cp").value.replace(/\s/g, "").toUpperCase();
-  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) { $("cp").focus(); $("cp").setCustomValidity("Code postal complet, ex. J0K 2Y0"); $("cp").reportValidity(); return; }
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp) && !(modeGps() && posGps())) { $("cp").focus(); $("cp").setCustomValidity("Code postal complet, ex. J0K 2Y0"); $("cp").reportValidity(); return; }
   $("cp").setCustomValidity("");
-  ecrire("cp", cp); ecrire("magasin", $("magasin").value.trim()); ecrire("avecMaxi", $("avecMaxi").value); ecrire("rayon", $("rayon").value);
+  if (/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) ecrire("cp", cp); ecrire("magasin", $("magasin").value.trim()); ecrire("avecMaxi", $("avecMaxi").value); ecrire("rayon", $("rayon").value);
   if (circListe && !circOuverte) afficherMagasins();
   $("reglages").hidden = true; circListe = null; rafraichirTout();
+  if (modeGps()) suivrePosition().then(majPosInfo);
   if (derniereRecherche) afficher(...derniereRecherche);
 });
 $("magasin").value = lire("magasin", "");
+$("modePos").value = modeGps() ? "gps" : "maison";
+function majPosInfo() {
+  const p = posGps();
+  $("posInfo").textContent = !modeGps() ? "Les distances partent de ton code postal." : p ? `Position trouvée : ${p.lieu || p.cp}. Elle se met à jour quand tu ouvres l'app.` : "Ton téléphone va te demander la permission de partager ta position.";
+}
+majPosInfo();
+$("modePos").addEventListener("change", async () => {
+  ecrire("mode", $("modePos").value); majPosInfo(); circListe = null;
+  if (modeGps()) await suivrePosition(); else { if (!autour()) await chargerAutour().catch(() => {}); rafraichirTout(); }
+  majPosInfo();
+});
 $("rayon").value = String(rayon());
 $("rayon").addEventListener("change", () => { ecrire("rayon", $("rayon").value); rafraichirTout(); });
 $("cp").addEventListener("change", () => { ecrire("cp", $("cp").value.replace(/\s/g, "").toUpperCase()); dessinerMesMagasins(); });
@@ -436,9 +501,8 @@ async function produitParCode(code) {
 }
 
 async function circulaires(requete) {
-  const cp = $("cp").value.replace(/\s/g, "").toUpperCase();
+  const cp = cpActif();
   if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) throw new Error("Entre ton code postal : touche 📍 en haut de l'écran.");
-  ecrire("cp", $("cp").value);
   const r = await fetch(`https://backflipp.wishabi.com/flipp/items/search?locale=fr-ca&postal_code=${cp}&q=${encodeURIComponent(requete)}`);
   const d = await r.json();
   const jour = auj();
@@ -989,8 +1053,9 @@ $("panier").addEventListener("change", e => {
 /* Circulaires : liste des magasins, puis les articles d'une circulaire, avec « Ajouter ». */
 const https = u => String(u || "").replace(/^http:/, "https:");
 let circCat = "Groceries", circListe = null, circOuverte = null;
+const circVueActive = () => !document.querySelector('[data-vue="circ"]')?.hidden;
 async function chargerCirculaires() {
-  const cp = $("cp").value.replace(/\s/g, "").toUpperCase();
+  const cp = cpActif();
   if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) { $("circContenu").innerHTML = `<p class="mute">Entre ton code postal : touche 📍 en haut.</p>`; return; }
   $("circContenu").innerHTML = `<p class="mute">Chargement des circulaires…</p>`;
   try {
@@ -1156,8 +1221,11 @@ $("magasins").innerHTML = ["Metro","IGA","Maxi","Super C","Provigo","Walmart","C
 dessinerPanier();
 majLieu();
 dessinerAlertes();
-if (lire("cp", "") && !autour()) chargerAutour().then(rafraichirTout).catch(() => {});
-if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(String(lire("cp", "")).toUpperCase().replace(/\s/g, ""))) ouvrirReglages(true);
+if (cpActif() && !autour()) chargerAutour().then(rafraichirTout).catch(() => {});
+if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cpMaison())) ouvrirReglages(true);
+if (modeGps() && cpMaison()) suivrePosition().then(majPosInfo);
+let dernierSuivi = Date.now();
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - dernierSuivi > 5 * 60e3) { dernierSuivi = Date.now(); suivrePosition(); } });
 }
 </script>
 </body>
