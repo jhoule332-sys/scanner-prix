@@ -98,6 +98,9 @@ def resumer(histo: dict, aujourdhui: date) -> dict:
         actuel = [p for p in fiche["p"] if p[0] <= a <= p[1]]
         if actuel:
             ligne["actuel"] = min(actuel, key=lambda x: x[2])
+        passes = [p for p in fiche["p"] if p[1] < a]
+        if passes:
+            ligne["dernier"] = max(passes, key=lambda x: x[1])  # dernier spécial terminé
         avenir = [p for p in fiche["p"] if p[0] > a]
         if avenir:
             ligne["avenir"] = min(avenir, key=lambda x: x[2])

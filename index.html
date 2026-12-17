@@ -276,10 +276,24 @@ function historiquePour(requete) {
 }
 
 /* Garde les offres dont le nom contient les mots importants de la recherche. */
-function pertinentes(offres, requete) {
-  const mots = norm(requete).split(" ").filter(m => m.length > 2).slice(0, 4);
-  const bonnes = offres.filter(o => { const n = norm(o.nom); return mots.filter(m => n.includes(m)).length >= Math.min(2, mots.length); });
-  return bonnes.length ? bonnes : offres;
+/* Ne garde QUE les offres qui parlent du même produit : les mots du nom (pas seulement la marque)
+   doivent s'y retrouver. Aucune correspondance = aucune offre (jamais « tout ce que Flipp a renvoyé »). */
+const MOTS_VIDES = new Set("avec sans pour les des aux une par son sur and with the of".split(" "));
+const racine = m => m.slice(0, 5);   // « gommes » ≈ « gomme », « chocolats » ≈ « chocolat »
+function pertinentes(offres, requete, produit) {
+  const marque = new Set(norm(produit?.marque).split(" ").filter(Boolean));
+  let mots = norm(produit?.nom || requete).split(" ").filter(m => m.length > 2 && !MOTS_VIDES.has(m) && !marque.has(m)).map(racine);
+  if (!mots.length) mots = [...marque].filter(m => m.length > 2).map(racine);
+  mots = [...new Set(mots)].slice(0, 4);
+  if (!mots.length) return [];
+  const besoin = Math.min(2, mots.length);
+  const marques = [...marque].filter(m => m.length > 2).map(racine);
+  return offres.filter(o => {
+    const n = norm(o.nom).split(" ").map(racine);
+    if (mots.filter(m => n.includes(m)).length >= besoin) return true;
+    // Sinon : le type de produit (1er mot, ex. « gomme ») ET la marque doivent tous deux y être.
+    return marques.length > 0 && n.includes(mots[0]) && marques.some(m => n.includes(m));
+  });
 }
 
 async function chercher(entree) {
@@ -307,7 +321,7 @@ async function chercher(entree) {
     }
     let offres = [];
     for (const q of [...new Set(essais.filter(Boolean))]) {
-      offres = pertinentes(await circulaires(q), q);
+      offres = pertinentes(await circulaires(q), q, produit);
       if (offres.length) break;
     }
     await chargerHistorique();
