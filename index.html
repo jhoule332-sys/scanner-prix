@@ -37,6 +37,14 @@ li b{white-space:nowrap}
 details summary{cursor:pointer;font-weight:600;min-height:32px}
 details p{margin:6px 0;font-size:15px}
 #statut{min-height:22px}
+nav.onglets{position:sticky;top:0;z-index:5;display:flex;gap:6px;background:#16191c;padding:0 12px 10px}
+nav.onglets button{flex:1;min-height:40px;background:#2a3036;color:#dfe4e8;font-size:15px}
+nav.onglets button[aria-selected=true]{background:#fff;color:#111}
+.magasin{margin-top:14px}.magasin h3{display:flex;justify-content:space-between;gap:10px;margin:0 0 4px;font-size:17px}
+.lien{font-size:14px;margin-right:10px}
+li .petit{min-height:36px;padding:4px 12px;font-size:14px}
+li.pris>span:first-child{text-decoration:line-through;opacity:.6}
+.ok{border-left-color:var(--ok)!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -45,9 +53,14 @@ details p{margin:6px 0;font-size:15px}
   <h1>Scanner de prix</h1>
   <p>Scanne un article : prix attendu ici, meilleur prix ailleurs, et tes droits à la caisse.</p>
 </header>
+<nav class="onglets" role="tablist">
+  <button role="tab" data-onglet="scan" aria-selected="true">Scanner</button>
+  <button role="tab" data-onglet="panier" aria-selected="false">Panier <span id="nbPanier"></span></button>
+  <button role="tab" data-onglet="imb" aria-selected="false">Imbattables</button>
+</nav>
 <main>
 
-<section>
+<section data-vue="scan">
   <h2>Où es-tu?</h2>
   <div class="two">
     <div><label for="cp">Code postal</label><input id="cp" autocomplete="postal-code" placeholder="H2X 1Y4" maxlength="7"></div>
@@ -56,7 +69,7 @@ details p{margin:6px 0;font-size:15px}
   <datalist id="magasins"></datalist>
 </section>
 
-<section>
+<section data-vue="scan">
   <h2>Scanner</h2>
   <video id="video" playsinline muted></video>
   <div class="row" style="margin-top:10px">
@@ -72,12 +85,13 @@ details p{margin:6px 0;font-size:15px}
   <p id="statut" class="mute" aria-live="polite"></p>
 </section>
 
-<section id="resultat" hidden></section>
+<section id="resultat" data-vue="scan" hidden></section>
 
-<section>
-  <h2>Mon panier <span id="totalPanier" class="mute"></span></h2>
-  <ul id="panier"></ul>
-  <p id="panierVide" class="mute">Ajoute les articles scannés pour vérifier ton reçu à la caisse.</p>
+<section data-vue="panier" hidden>
+  <h2>Mon épicerie, magasin par magasin</h2>
+  <p id="totalPanier" class="mute"></p>
+  <div id="panier"></div>
+  <p id="panierVide" class="mute">Scanne ou cherche des articles, puis touche « Ajouter » sur l'offre que tu veux : ta liste se classe toute seule par magasin. Coche chaque article une fois dans ton chariot, et entre le prix payé pour vérifier ton reçu.</p>
   <div class="row" style="margin-top:10px">
     <button class="alt" id="btnCopier">Copier pour la protection de prix</button>
     <button class="alt" id="btnVider">Vider le panier</button>
@@ -85,7 +99,22 @@ details p{margin:6px 0;font-size:15px}
   <p id="copie" class="mute"></p>
 </section>
 
-<section>
+<section data-vue="imb" hidden>
+  <h2>Imbattable Maxi : tout faire en un seul arrêt</h2>
+  <p class="mute">Maxi égale le prix d'une circulaire d'un concurrent de ta région pour un article identique. Au lieu de courir les magasins, apporte cette liste au Maxi.</p>
+  <div id="imbListe"></div>
+  <details><summary>Les règles (à confirmer avec ta succursale)</summary>
+    <p>• Concurrents désignés par chaque Maxi : en général Super C, Walmart, Tigre Géant, Metro, IGA. Appelle ta succursale pour la liste exacte.</p>
+    <p>• Article <b>identique</b> : même marque, même format. Fruits, légumes, viandes : même type et même poids.</p>
+    <p>• Preuve : la circulaire du concurrent elle-même (papier ou son application), avec les dates et le format. Les sites tiers peuvent être refusés : ouvre l'app ou le site du concurrent au besoin.</p>
+    <p>• L'offre doit être en vigueur aujourd'hui. Caisse avec un employé, pas de libre-service.</p>
+    <p>• Exclus : marques maison (sauf œufs, beurre, pommes de terre), liquidations, « achetez X obtenez Y », points et prix de programmes de fidélité, erreurs de prix évidentes.</p>
+    <p>• Limite de 4 unités par article.</p>
+    <p class="mute">Source : <a href="https://www.narcity.com/fr/politique-imbattable-maxi-comment-faire/la-politique">Narcity, 2023</a>. La politique peut changer : vérifie sur maxi.ca.</p>
+  </details>
+</section>
+
+<section data-vue="scan">
   <h2>Tes droits à la caisse (Québec)</h2>
   <details open><summary>Prix plus élevé à la caisse</summary>
     <p>Dans les magasins à lecteur optique : article <b>gratuit</b> s'il est annoncé 15 $ ou moins, sinon <b>prix annoncé moins 15 $</b>. Valable aussi après coup, avec ton reçu, et aux caisses libre-service.</p></details>
@@ -112,7 +141,7 @@ const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 let panier = lire("panier", []);
-let courant = null;
+let courant = null, dernieresOffres = [];
 
 $("cp").value = lire("cp", "");
 $("magasin").value = lire("magasin", "");
@@ -147,9 +176,41 @@ async function circulaires(requete) {
   const jour = auj();
   return (d.items || [])
     .filter(x => x.current_price != null && x.current_price !== "")
-    .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "" }))
+    .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "", lien: x.flyer_item_id ? `https://flipp.com/fr-ca/item/${x.flyer_item_id}` : "" }))
     .filter(o => Number.isFinite(o.prix) && (!o.jusqua || jour <= o.jusqua))
     .map(o => ({ ...o, avenir: !!o.depuis && o.depuis > jour }));
+}
+
+/* Lien de recherche sur le site du magasin (sinon recherche Google). */
+const SITES = [
+  [/metro/, q => `https://www.metro.ca/epicerie-en-ligne/recherche?filter=${q}`],
+  [/super ?c/, q => `https://www.superc.ca/recherche?filter=${q}`],
+  [/\biga\b/, q => `https://www.iga.net/fr/search?k=${q}`],
+  [/maxi/, q => `https://www.maxi.ca/fr/search?search-bar=${q}`],
+  [/provigo/, q => `https://www.provigo.ca/fr/search?search-bar=${q}`],
+  [/walmart/, q => `https://www.walmart.ca/fr/search?q=${q}`],
+  [/tigre/, q => `https://www.tigregeant.com/fr/recherche?q=${q}`],
+  [/pharmaprix/, q => `https://www.pharmaprix.ca/search?text=${q}`],
+  [/canadian tire/, q => `https://www.canadiantire.ca/fr/search-results.html?q=${q}`],
+  [/costco/, q => `https://www.costco.ca/CatalogSearch?keyword=${q}`],
+];
+function lienMagasin(magasin, nom) {
+  const q = encodeURIComponent(nom), m = norm(magasin);
+  const s = SITES.find(([re]) => re.test(m));
+  return s ? s[1](q) : `https://www.google.com/search?q=${encodeURIComponent(magasin + " " + nom)}`;
+}
+const liens = o => `${o.lien ? `<a class="lien" href="${esc(o.lien)}" target="_blank" rel="noopener">Circulaire</a>` : ""}<a class="lien" href="${esc(lienMagasin(o.magasin, o.nom))}" target="_blank" rel="noopener">Site du magasin</a>`;
+
+/* Imbattable Maxi : concurrents habituellement acceptés et marques maison exclues. */
+const CONCURRENTS_MAXI = /super ?c|walmart|tigre|metro|\biga\b/;
+const MARQUE_MAISON = /sans nom|no name|choix du president|presidents choice|\bpc\b|great value|selection|irresistibles|compliments|our finest|notre meilleur|personnelle|life brand|equate|mastercraft|kirkland/;
+const EXCEPTION_MAISON = /oeuf|egg|beurre|butter|pomme de terre|patate|potato/;
+function imbattable(o) {
+  const m = norm(o.magasin), n = norm(o.nom);
+  if (!CONCURRENTS_MAXI.test(m)) return { ok: false, pourquoi: "magasin non concurrent" };
+  if (o.cond?.length) return { ok: false, pourquoi: o.cond.join(", ") };
+  if (MARQUE_MAISON.test(n) && !EXCEPTION_MAISON.test(n)) return { ok: false, pourquoi: "marque maison" };
+  return { ok: true };
 }
 
 /* Historique des circulaires archivées chaque jour (data/resume.json, produit par archive.py). */
@@ -226,6 +287,7 @@ function afficher(produit, requete, toutes) {
   const ici = offres.filter(o => magasin && norm(o.magasin).includes(magasin)).sort((a, b) => a.prix - b.prix);
   const iciSimple = ici.find(o => !o.cond.length) || ici[0] || null;
   const meilleur = simples.slice().sort((a, b) => a.prix - b.prix)[0] || null;
+  dernieresOffres = offres;
   courant = { nom: produit ? [produit.marque, produit.nom].filter(Boolean).join(" ") : requete, format: produit?.format || "", attendu: iciSimple?.prix ?? null, offre: iciSimple, magasin: $("magasin").value.trim() };
 
   let h = `<h2>${esc(courant.nom)}${courant.format ? ` <span class="mute">${esc(courant.format)}</span>` : ""}</h2>`;
@@ -235,6 +297,7 @@ function afficher(produit, requete, toutes) {
           <p class="mute">${esc(iciSimple.nom)}</p>
           ${iciSimple.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}
           ${iciSimple.histoire ? `<span class="tag">${esc(iciSimple.histoire)}</span>` : ""}
+          <div style="margin-top:6px">${liens(iciSimple)}</div>
           <div class="alerte">Si la tablette ou la caisse affiche plus que ${argent(iciSimple.prix)} : ${iciSimple.prix <= 15 ? "l'article doit être <b>gratuit</b>" : `tu paies <b>${argent(iciSimple.prix - 15)}</b> (prix annoncé moins 15 $)`}. Introuvable? Demande un produit équivalent au même prix.</div>`;
   } else if ($("magasin").value.trim()) {
     h += `<p>Pas en circulaire chez <b>${esc($("magasin").value)}</b> cette semaine : le prix normal s'applique.</p>`;
@@ -243,16 +306,17 @@ function afficher(produit, requete, toutes) {
   }
   if (meilleur && (!iciSimple || meilleur.prix < iciSimple.prix - 0.009)) {
     const eco = iciSimple ? ` — <span class="gain">${argent(iciSimple.prix - meilleur.prix)} de moins</span>` : "";
-    h += `<p style="margin-top:12px">Meilleur prix autour de toi : <b>${argent(meilleur.prix)}</b> chez ${esc(meilleur.magasin)}${eco}. <span class="mute">Certaines chaînes acceptent l'appariement de prix : montre la circulaire et demande.</span></p>`;
+    h += `<p style="margin-top:12px">Meilleur prix autour de toi : <b>${argent(meilleur.prix)}</b> chez ${esc(meilleur.magasin)}${eco}. <span class="mute">${imbattable(meilleur).ok ? `<span class="tag">Imbattable Maxi possible</span>` : ""}</span></p><div class="row"><span>${liens(meilleur)}</span><button class="petit" data-ajout="${offres.indexOf(meilleur)}" style="flex:0 0 auto">Ajouter (${esc(meilleur.magasin)})</button></div>`;
   }
   h += blocHistorique(requete, meilleur || iciSimple, toutes.filter(o => o.avenir));
   const autres = offres.filter(o => o !== iciSimple).sort((a, b) => a.prix - b.prix).slice(0, 6);
-  if (autres.length) h += `<details><summary>Autres circulaires (${autres.length})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)}</span> ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}</span><b>${argent(o.prix)}</b></li>`).join("")}</ul></details>`;
+  if (autres.length) h += `<details><summary>Autres circulaires (${autres.length})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)}</span> ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br>${liens(o)}</span><span style="text-align:right"><b>${argent(o.prix)}</b><br><button class="petit alt" data-ajout="${offres.indexOf(o)}">Ajouter</button></span></li>`).join("")}</ul></details>`;
   if (!offres.length) h += `<p class="mute">Aucune circulaire autour de toi pour cet article cette semaine.</p>`;
-  h += `<div class="row" style="margin-top:12px"><button id="btnAjout">Ajouter au panier</button></div>`;
+  h += `<div class="row" style="margin-top:12px"><button id="btnAjout">${iciSimple ? `Ajouter (${esc(iciSimple.magasin)})` : "Ajouter au panier (prix normal)"}</button></div>`;
   $("resultat").innerHTML = h;
   $("resultat").hidden = false;
-  $("btnAjout").addEventListener("click", ajouter);
+  $("btnAjout").addEventListener("click", () => ajouter(iciSimple));
+  $("resultat").querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => ajouter(dernieresOffres[+b.dataset.ajout])));
   $("resultat").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
 }
 
@@ -285,11 +349,14 @@ function blocHistorique(requete, actuel, avenirFlipp) {
   return h;
 }
 
-function ajouter() {
+function ajouter(offre) {
   if (!courant) return;
-  panier.push({ id: Date.now(), nom: courant.nom, attendu: courant.attendu, magasin: courant.magasin, jusqua: courant.offre?.jusqua || "", paye: null, date: auj() });
+  const o = offre || null;
+  panier.push({ id: Date.now(), nom: o ? o.nom : courant.nom, recherche: courant.nom, attendu: o ? o.prix : null,
+    magasin: o ? o.magasin : (courant.magasin || "Sans magasin"), jusqua: o?.jusqua || "", lien: o?.lien || "",
+    cond: o?.cond || [], pris: false, paye: null, date: auj() });
   ecrire("panier", panier); dessinerPanier();
-  statut("Ajouté. Scanne le suivant.");
+  statut(`Ajouté à ta liste ${o ? "pour " + o.magasin : ""}. Scanne le suivant.`);
 }
 
 /* Compensation prévue par la politique d'exactitude des prix (OPC). */
@@ -297,18 +364,60 @@ const compensation = (paye, annonce) => annonce <= 15 ? paye : Math.min(paye, pa
 
 function dessinerPanier() {
   $("panierVide").hidden = panier.length > 0;
+  $("nbPanier").textContent = panier.length ? `(${panier.length})` : "";
   const total = panier.reduce((s, a) => s + (a.attendu ?? 0), 0);
   const aReclamer = panier.reduce((s, a) => s + (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009 ? compensation(a.paye, a.attendu) : 0), 0);
-  $("totalPanier").textContent = panier.length ? `· attendu ${argent(total)}${aReclamer ? ` · à réclamer ${argent(aReclamer)}` : ""}` : "";
-  $("panier").innerHTML = panier.map(a => {
-    let verdict = "";
-    if (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009)
-      verdict = `<div class="gain">Erreur de prix : réclame ${argent(compensation(a.paye, a.attendu))}</div>`;
-    else if (a.paye != null && a.attendu != null) verdict = `<div class="mute">Prix correct</div>`;
-    return `<li><span>${esc(a.nom)}<br><span class="mute">attendu ${a.attendu != null ? argent(a.attendu) : "prix normal"}</span>${verdict}</span>
-      <span style="flex:0 0 110px"><label for="p${a.id}" style="margin:0">Payé</label><input id="p${a.id}" data-id="${a.id}" inputmode="decimal" placeholder="0,00" value="${a.paye ?? ""}"></span></li>`;
+  const magasins = [...new Set(panier.map(a => a.magasin))];
+  $("totalPanier").textContent = panier.length ? `${panier.length} articles · ${magasins.length} magasin${magasins.length > 1 ? "s" : ""} · total attendu ${argent(total)}${aReclamer ? ` · à réclamer ${argent(aReclamer)}` : ""}` : "";
+  const auj_ = auj();
+  $("panier").innerHTML = magasins.sort().map(m => {
+    const items = panier.filter(a => a.magasin === m);
+    const sous = items.reduce((s, a) => s + (a.attendu ?? 0), 0);
+    return `<div class="magasin"><h3><span>${esc(m)}</span><span>${argent(sous)}</span></h3><ul>${items.map(a => {
+      let verdict = "";
+      if (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009) verdict = `<div class="gain">Erreur de prix : réclame ${argent(compensation(a.paye, a.attendu))}</div>`;
+      else if (a.paye != null && a.attendu != null) verdict = `<div class="mute">Prix correct</div>`;
+      const expire = a.jusqua && a.jusqua < auj_ ? ` <span class="tag warn">solde terminé</span>` : (a.jusqua ? ` <span class="mute">jusqu'au ${dateCourte(a.jusqua)}</span>` : "");
+      return `<li class="${a.pris ? "pris" : ""}"><span><label style="display:flex;gap:8px;align-items:flex-start;margin:0;color:inherit;font-size:16px"><input type="checkbox" data-pris="${a.id}" ${a.pris ? "checked" : ""} style="width:22px;height:22px;flex:0 0 auto"> <span>${esc(a.nom)}<br><span class="mute">${a.attendu != null ? argent(a.attendu) : "prix normal"}</span>${expire}</span></label>
+        ${a.lien ? `<a class="lien" href="${esc(a.lien)}" target="_blank" rel="noopener">Circulaire</a>` : ""}<a class="lien" href="${esc(lienMagasin(a.magasin, a.recherche || a.nom))}" target="_blank" rel="noopener">Site</a><button class="petit alt" data-retirer="${a.id}">Retirer</button>${verdict}</span>
+        <span style="flex:0 0 96px"><label for="p${a.id}" style="margin:0">Payé</label><input id="p${a.id}" data-id="${a.id}" inputmode="decimal" placeholder="0,00" value="${a.paye ?? ""}"></span></li>`;
+    }).join("")}</ul></div>`;
   }).join("");
+  dessinerImbattables();
 }
+
+function dessinerImbattables() {
+  const jour = auj();
+  const elig = panier.filter(a => a.attendu != null && !/maxi/.test(norm(a.magasin)) && (!a.jusqua || a.jusqua >= jour));
+  const oui = elig.filter(a => imbattable(a).ok), non = elig.filter(a => !imbattable(a).ok);
+  let h = "";
+  if (!panier.length) h = `<p class="mute">Ton panier est vide. Ajoute des aubaines de Super C, Walmart, Metro, IGA ou Tigre Géant : celles qui se qualifient apparaîtront ici.</p>`;
+  if (oui.length) {
+    const magasinsEvites = new Set(oui.map(a => a.magasin));
+    h += `<div class="alerte ok">${oui.length} article${oui.length > 1 ? "s" : ""} pourrai${oui.length > 1 ? "ent" : "t"} être égalé${oui.length > 1 ? "s" : ""} au Maxi : ça t'évite ${magasinsEvites.size} arrêt${magasinsEvites.size > 1 ? "s" : ""} (${esc([...magasinsEvites].join(", "))}).</div>
+      <ul>${oui.map(a => `<li><span>${esc(a.nom)}<br><span class="mute">${esc(a.magasin)} · jusqu'au ${dateCourte(a.jusqua)} · max 4</span><br>${a.lien ? `<a class="lien" href="${esc(a.lien)}" target="_blank" rel="noopener">Montrer la circulaire</a>` : ""}<a class="lien" href="${esc(lienMagasin(a.magasin, a.recherche || a.nom))}" target="_blank" rel="noopener">Site du concurrent</a></span><span style="text-align:right"><b>${argent(a.attendu)}</b><br><button class="petit alt" data-versmaxi="${a.id}">Acheter au Maxi</button></span></li>`).join("")}</ul>`;
+  } else if (panier.length) h += `<p class="mute">Aucun article de ton panier ne se qualifie pour l'instant.</p>`;
+  if (non.length) h += `<details><summary>Non admissibles (${non.length})</summary><ul>${non.map(a => `<li><span>${esc(a.nom)}<br><span class="mute">${esc(a.magasin)}</span></span><span class="tag warn">${esc(imbattable(a).pourquoi)}</span></li>`).join("")}</ul></details>`;
+  $("imbListe").innerHTML = h;
+}
+
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-retirer],[data-versmaxi]");
+  if (!t) return;
+  if (t.dataset.retirer) panier = panier.filter(a => String(a.id) !== t.dataset.retirer);
+  if (t.dataset.versmaxi) { const a = panier.find(x => String(x.id) === t.dataset.versmaxi); if (a) { a.nom += ` (égalé : ${a.magasin})`; a.magasin = "Maxi"; } }
+  ecrire("panier", panier); dessinerPanier();
+});
+$("panier").addEventListener("change", e => {
+  if (e.target.dataset.pris) { const a = panier.find(x => String(x.id) === e.target.dataset.pris); if (a) { a.pris = e.target.checked; ecrire("panier", panier); dessinerPanier(); } }
+});
+
+/* Onglets */
+document.querySelectorAll("nav.onglets button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav.onglets button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("[data-vue]").forEach(sec => { sec.hidden = sec.dataset.vue !== b.dataset.onglet || (sec.id === "resultat" && !sec.innerHTML); });
+  window.scrollTo(0, 0);
+}));
 
 $("panier").addEventListener("change", e => {
   const a = panier.find(x => String(x.id) === e.target.dataset.id);
