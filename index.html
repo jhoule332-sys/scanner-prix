@@ -75,6 +75,10 @@ nav.bas button[aria-selected=true]{color:var(--brand);background:var(--brand-sof
 .coche input{width:20px;height:20px;flex:0 0 auto;margin:0}
 .bandeau{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff7e6;border:1px solid #f5d08a;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .bandeau .petit{flex:0 0 auto}
+.regbloc{margin-top:12px;border:1px solid #e5e7eb;border-radius:14px;padding:4px 12px 12px}
+.regbloc summary{font-weight:700;padding:8px 0}
+.puces{display:flex;flex-wrap:wrap;gap:6px}
+.puce{display:inline-block;padding:7px 11px;border-radius:999px;background:#eef7f0;color:#166534;font-size:13.5px;text-decoration:none;font-weight:600}
 .prixbloc{border:2px solid var(--brand);border-radius:16px;padding:14px;margin-top:4px}
 .etiquette{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
 .big{font:700 44px/1 "Inter Tight",sans-serif;margin:4px 0}
@@ -522,18 +526,25 @@ async function produitParCode(code) {
   const d = await r.json();
   if (d.status !== 1) return null;
   const p = d.product;
-  return { nom: p.product_name_fr || p.product_name || "", marque: (p.brands || "").split(",")[0].trim(), format: p.quantity || "" };
+  return { nom: p.product_name_fr || p.product_name || "", nomEn: p.product_name && p.product_name !== p.product_name_fr ? p.product_name : "", marque: (p.brands || "").split(",")[0].trim(), format: p.quantity || "" };
 }
 
+let ecom = [], ecomVus = new Set();
 async function circulaires(requete) {
   const cp = cpActif();
   if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) throw new Error("Entre ton code postal : touche 📍 en haut de l'écran.");
   const r = await fetch(`https://backflipp.wishabi.com/flipp/items/search?locale=fr-ca&postal_code=${cp}&q=${encodeURIComponent(requete)}`);
   const d = await r.json();
   const jour = auj();
+  for (const x of d.ecom_items || []) {   // prix en ligne (= régulier) : Walmart surtout
+    const id = x.global_id || `${x.merchant}|${x.item_id || x.sku}|${x.name}`;
+    if (!x.current_price || ecomVus.has(id)) continue;
+    ecomVus.add(id);
+    ecom.push({ magasin: x.merchant || "", nom: x.name || "", prix: Number(x.current_price), reg: Number(x.original_price) || null, enLigne: true, cond: [], lien: lienMagasin(x.merchant || "", x.name || "") });
+  }
   return (d.items || [])
     .filter(x => x.current_price != null && x.current_price !== "")
-    .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "", apres: x.post_price_text || "", lien: x.flyer_item_id ? `https://flipp.com/fr-ca/item/${x.flyer_item_id}` : "" }))
+    .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), reg: Number(x.original_price) || null, depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "", apres: x.post_price_text || "", lien: x.flyer_item_id ? `https://flipp.com/fr-ca/item/${x.flyer_item_id}` : "" }))
     .filter(o => Number.isFinite(o.prix) && (!o.jusqua || jour <= o.jusqua))
     .map(o => ({ ...o, avenir: !!o.depuis && o.depuis > jour }));
 }
@@ -698,7 +709,9 @@ async function chercher(entree) {
         return;
       }
       requete = [produit.marque, produit.nom].filter(Boolean).join(" ");
+      produit.code = entree;
     }
+    ecom = []; ecomVus = new Set();
     statut("Recherche dans les circulaires…");
     /* Du plus précis au plus large : « Saputo Feta traditionel » → « Saputo Feta » → « Feta traditionel ». */
     const essais = [requete];
@@ -712,12 +725,70 @@ async function chercher(entree) {
       if (offres.length) break;
     }
     await chargerHistorique();
-    afficher(produit, requete, offres);
+    const proches = new Set((autour()?.marchands || ["Walmart"]).map(norm));
+    const ici = () => ecom.filter(o => proches.has(norm(o.magasin)));   // pas de London Drugs (Ouest canadien)
+    let enLigne = pertinentes(ici(), requete, produit);
+    if (!enLigne.length && produit?.nomEn) {   // Walmart nomme ses produits en anglais
+      const qEn = [produit.marque, produit.nomEn].filter(Boolean).join(" ");
+      try { await circulaires(qEn); } catch {}
+      enLigne = pertinentes(ici(), qEn, { ...produit, nom: produit.nomEn });
+    }
+    ecom = ici();
+    if (!enLigne.length) {   // noms en anglais : même marque (ou 1er mot cherché), à vérifier
+      const mq = norm(produit?.marque || requete.split(" ")[0]);
+      if (mq.length > 2) enLigne = ecom.filter(o => ` ${norm(o.nom)} `.includes(` ${mq} `)).slice(0, 4).map(o => ({ ...o, aVerifier: true }));
+    }
+    const fmt = formatDe(produit?.format || "");
+    if (fmt) {   // même format que l'article scanné (± 10 %) ; sinon les plus proches
+      const pareil = enLigne.filter(o => { const f = formatDe(o.nom); return f && f.type === fmt.type && Math.abs(f.qte - fmt.qte) <= fmt.qte * 0.1; });
+      if (pareil.length) enLigne = pareil;
+      else enLigne.sort((a, b) => (Math.abs((formatDe(a.nom)?.qte ?? 1e9) - fmt.qte) - Math.abs((formatDe(b.nom)?.qte ?? 1e9) - fmt.qte)));
+    }
+    if (fmt) enLigne = enLigne.sort((a, b) => a.nom.length - b.nom.length);   // nom le plus simple = l'original (pas « Light »)
+    afficher(produit, requete, offres, enLigne.slice(0, fmt ? 2 : 4));
     statut("");
   } catch (e) {
     statut(e.message || "Erreur réseau : réessaie.");
   }
 }
+
+/* ===== Prix réguliers : en ligne (Walmart), « rég. » des circulaires, et ceux que tu notes en magasin ===== */
+const clePrix = (produit, requete) => produit?.code || motsAlerte(requete);
+const notesPrix = cle => lire("prixVus", {})[cle] || [];
+function magasinsProches() {
+  const a = autour();
+  let l = a ? a.marchands.filter(m => (a.verifiables || []).includes(norm(m)) && !estExclu(m) && infoMagasin(m)) : ["Metro", "IGA", "Maxi", "Super C", "Walmart"];
+  return l.sort((x, y) => (infoMagasin(x)?.km ?? 999) - (infoMagasin(y)?.km ?? 999));
+}
+function blocReguliers(produit, requete, offres, enLigne, ouvert) {
+  const cle = clePrix(produit, requete), nomRecherche = produit?.nom ? [produit.marque, produit.nom].filter(Boolean).join(" ") : requete;
+  const lignes = [];
+  for (const o of offres) if (o.reg && o.reg > o.prix) lignes.push({ magasin: o.magasin, prix: o.reg, nom: o.nom, note: `rég. selon la circulaire (en solde ${argent(o.prix)})`, lien: o.lien });
+  for (const o of enLigne) if (!estExclu(o.magasin)) lignes.push({ magasin: o.magasin, prix: o.reg && o.reg > o.prix ? o.reg : o.prix, nom: o.nom, note: o.reg && o.reg > o.prix ? `en ligne : rég. (en solde ${argent(o.prix)})` : o.aVerifier ? "en ligne · même marque, vérifie le format" : "prix en ligne", lien: o.lien });
+  for (const n of notesPrix(cle)) if (!estExclu(n.m)) lignes.push({ magasin: n.m, prix: n.p, nom: "", note: `✏️ noté par toi le ${dateCourte(n.d)}`, perso: true });
+  lignes.sort((a, b) => a.prix - b.prix);
+  const proches = magasinsProches(), avecSite = proches.filter(m => SITES.some(([re]) => re.test(norm(m)))).slice(0, 6);
+  return `<details class="regbloc"${ouvert ? " open" : ""}><summary>💲 Prix réguliers autour de toi${lignes.length ? ` (${lignes.length})` : ""}</summary>
+    ${lignes.length ? `<ul>${lignes.map(l => `<li><span><b>${esc(l.magasin)}</b>${km(l.magasin) ? ` <span class="mute">· ${km(l.magasin)}</span>` : ""}${l.nom ? `<br><span class="mute">${esc(l.nom)}</span>` : ""}<br><span class="mute" style="font-size:12.5px">${l.note}</span></span><span style="text-align:right"><b>${argent(l.prix)}</b>${l.lien ? `<br><a class="petitlien" href="${esc(l.lien)}" target="_blank" rel="noopener">Voir ↗</a>` : ""}</span></li>`).join("")}</ul>`
+      : `<p class="mute" style="margin:6px 0">Aucun prix régulier connu pour cet article. Les épiceries ne publient pas leurs prix en tablette : vérifie sur leur site ci-dessous, puis note-le. L'app s'en souviendra.</p>`}
+    ${avecSite.length ? `<p style="margin:10px 0 4px;font-size:14px"><b>Voir le prix sur le site du magasin :</b></p><div class="puces">${avecSite.map(m => `<a class="puce" href="${esc(lienMagasin(m, nomRecherche))}" target="_blank" rel="noopener">${esc(m)}${km(m) ? ` · ${km(m)}` : ""} ↗</a>`).join("")}</div>` : ""}
+    <div class="row" style="margin-top:10px;flex-wrap:nowrap;gap:6px">
+      <select id="noteMag" aria-label="Magasin" style="flex:1 1 45%">${proches.map(m => `<option>${esc(m)}</option>`).join("")}<option value="">Autre…</option></select>
+      <input id="notePrix" inputmode="decimal" placeholder="Prix vu" aria-label="Prix vu en magasin" style="flex:1 1 30%">
+      <button class="petit" id="btnNotePrix" data-cle="${esc(cle)}" style="flex:0 0 auto">✏️ Noter</button>
+    </div></details>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("#btnNotePrix"); if (!b) return;
+  let m = $("noteMag").value; if (!m) { m = (prompt("Nom du magasin?") || "").trim(); if (!m) return; }
+  const p = parseFloat(String($("notePrix").value).replace(",", "."));
+  if (!Number.isFinite(p) || p <= 0) { $("notePrix").focus(); return; }
+  const tout = lire("prixVus", {}), cle = b.dataset.cle;
+  tout[cle] = [...(tout[cle] || []).filter(n => norm(n.m) !== norm(m)), { m, p, d: auj() }];
+  ecrire("prixVus", tout);
+  if (derniereRecherche) afficher(...derniereRecherche);
+  document.querySelector(".regbloc")?.setAttribute("open", "");
+});
 
 /* Analyse : faut-il acheter maintenant ou attendre? */
 function analyser(requete, actuel, avenirFlipp) {
@@ -733,7 +804,7 @@ function analyser(requete, actuel, avenirFlipp) {
   if (!actuel) {
     v = avenir.length
       ? { type: "attends", ico: "⏳", texte: `Pas en solde maintenant. <b>En solde dès le ${dateCourte(avenir[0].depuis)}</b> : ${argent(avenir[0].prix)} chez ${esc(avenir[0].magasin)}.` }
-      : { type: "info", ico: "ℹ️", texte: `Pas en solde autour de toi cette semaine. Le prix normal s'applique.` };
+      : { type: "info", ico: "ℹ️", texte: `Pas en solde autour de toi cette semaine. Voici les <b>prix réguliers</b> connus ↓` };
   } else if (avenir.length && avenir[0].prix < actuel.prix - 0.009) {
     v = { type: "attends", ico: "⏳", texte: `<b>Attends le ${dateCourte(avenir[0].depuis)}</b> : ${argent(avenir[0].prix)} chez ${esc(avenir[0].magasin)}, soit ${argent(actuel.prix - avenir[0].prix)} de moins.` };
   } else if (dernier && actuel.prix <= dernier.prix + 0.009) {
@@ -758,8 +829,8 @@ function detailsHistorique(a) {
   return h;
 }
 
-function afficher(produit, requete, toutes) {
-  derniereRecherche = [produit, requete, toutes];
+function afficher(produit, requete, toutes, enLigne = []) {
+  derniereRecherche = [produit, requete, toutes, enLigne];
   toutes = toutes.filter(o => !estExclu(o.magasin));
   const offres = toutes.filter(o => !o.avenir);
   const magasin = norm($("magasin").value);
@@ -768,7 +839,6 @@ function afficher(produit, requete, toutes) {
   const iciSimple = ici.find(o => !o.cond.length) || ici[0] || null;
   const meilleur = simples.slice().sort((a, b) => a.prix - b.prix)[0] || iciSimple || offres.slice().sort((a, b) => a.prix - b.prix)[0] || null;
   dernieresOffres = offres;
-  derniereRecherche = [produit, requete, toutes];
   produitCourant = produit;
   courant = { nom: produit ? [produit.marque, produit.nom].filter(Boolean).join(" ") : requete, format: produit?.format || "", attendu: iciSimple?.prix ?? null, offre: iciSimple, magasin: $("magasin").value.trim() };
   const an = analyser(requete, meilleur, toutes.filter(o => o.avenir));
@@ -795,6 +865,7 @@ function afficher(produit, requete, toutes) {
     }
   }
 
+  h += blocReguliers(produit, requete, offres, enLigne, !meilleur);
   const dejaAlerte = lire("souhaits", []).find(x => x.recherche === motsAlerte(requete));
   h += `<button class="alt" id="btnSouhait" style="width:100%;margin-top:12px">${dejaAlerte ? `🔔 Alerte active : sous ${argent(dejaAlerte.prix_max)} (modifier)` : "🔔 M'avertir quand le prix baisse"}</button>
     <div id="formAlerte" hidden style="margin-top:10px">
