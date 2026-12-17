@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scanner de prix</title>
+<meta name="theme-color" content="#16191c">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#22272c);--ink:light-dark(#111,#f2f4f5);--mute:light-dark(#55606a,#9aa4ad);--line:light-dark(#c3cad0,#343b42);--red:#e8251a;--ok:light-dark(#0a7a3d,#4cd88a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:30px}h2{font-size:20px;margin-bottom:10px}
+header{background:#16191c;color:#fff;padding:16px 16px 14px}
+header p{margin:4px 0 0;color:#aab3bb;font-size:14px}
+main{max-width:720px;margin:0 auto;padding:14px 12px 80px;display:grid;gap:14px}
+section{background:var(--panel);border-radius:14px;padding:16px}
+label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
+input,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:var(--ink);color:var(--panel);cursor:pointer}
+button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#video{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#000;display:none}
+.big{font:700 44px/1 "Inter Tight",sans-serif;margin:6px 0}
+.mute{color:var(--mute);font-size:14px}
+.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin:2px 4px 2px 0}
+.tag.warn{border-color:var(--red);color:var(--red)}
+ul{list-style:none;padding:0;margin:0}
+li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+li b{white-space:nowrap}
+.gain{color:var(--ok);font-weight:700}
+.alerte{border-left:4px solid var(--red);padding:8px 12px;margin-top:10px;background:var(--bg);border-radius:6px}
+details summary{cursor:pointer;font-weight:600;min-height:32px}
+details p{margin:6px 0;font-size:15px}
+#statut{min-height:22px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Scanner de prix</h1>
+  <p>Scanne un article : prix attendu ici, meilleur prix ailleurs, et tes droits à la caisse.</p>
+</header>
+<main>
+
+<section>
+  <h2>Où es-tu?</h2>
+  <div class="two">
+    <div><label for="cp">Code postal</label><input id="cp" autocomplete="postal-code" placeholder="H2X 1Y4" maxlength="7"></div>
+    <div><label for="magasin">Magasin</label><input id="magasin" list="magasins" placeholder="ex. Metro"></div>
+  </div>
+  <datalist id="magasins"></datalist>
+</section>
+
+<section>
+  <h2>Scanner</h2>
+  <video id="video" playsinline muted></video>
+  <div class="row" style="margin-top:10px">
+    <button id="btnCam">Ouvrir la caméra</button>
+    <button class="alt" id="btnPhoto">Photo du code</button>
+  </div>
+  <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+  <label for="saisie">Ou tape le code-barres ou le nom</label>
+  <div class="row">
+    <input id="saisie" inputmode="search" placeholder="ex. 06038318 ou fromage cottage">
+    <button id="btnCherche" style="flex:0 0 auto">Chercher</button>
+  </div>
+  <p id="statut" class="mute" aria-live="polite"></p>
+</section>
+
+<section id="resultat" hidden></section>
+
+<section>
+  <h2>Mon panier <span id="totalPanier" class="mute"></span></h2>
+  <ul id="panier"></ul>
+  <p id="panierVide" class="mute">Ajoute les articles scannés pour vérifier ton reçu à la caisse.</p>
+  <div class="row" style="margin-top:10px">
+    <button class="alt" id="btnCopier">Copier pour la protection de prix</button>
+    <button class="alt" id="btnVider">Vider le panier</button>
+  </div>
+  <p id="copie" class="mute"></p>
+</section>
+
+<section>
+  <h2>Tes droits à la caisse (Québec)</h2>
+  <details open><summary>Prix plus élevé à la caisse</summary>
+    <p>Dans les magasins à lecteur optique : article <b>gratuit</b> s'il est annoncé 15 $ ou moins, sinon <b>prix annoncé moins 15 $</b>. Valable aussi après coup, avec ton reçu, et aux caisses libre-service.</p></details>
+  <details><summary>Article en solde introuvable</summary>
+    <p>Si la circulaire ne donnait pas la quantité exacte (« quantités limitées » ne suffit pas), demande un produit semblable, de valeur égale ou plus élevée, au prix du solde.</p></details>
+  <details><summary>Frais pour payer par carte</summary>
+    <p>Interdits, même affichés. Le prix annoncé est tout inclus, sauf les taxes.</p></details>
+  <details><summary>Baisse de prix après l'achat</summary>
+    <p>Pas une obligation légale : c'est la politique du magasin. Garde ton reçu et demande l'ajustement.</p></details>
+  <p class="mute">Source : Office de la protection du consommateur — <a href="https://www.opc.gouv.qc.ca/consommateur/sujet/prix-rabais/politique/application">opc.gouv.qc.ca</a></p>
+</section>
+
+<p class="mute" style="text-align:center">Prix des circulaires : données de Flipp, usage personnel. Produits : Open Food Facts. Vérifie toujours le format et les conditions.</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+const argent = n => n.toLocaleString("fr-CA", {style: "currency", currency: "CAD"});
+const auj = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+let panier = lire("panier", []);
+let courant = null;
+
+$("cp").value = lire("cp", "");
+$("magasin").value = lire("magasin", "");
+$("cp").addEventListener("change", () => ecrire("cp", $("cp").value));
+$("magasin").addEventListener("change", () => ecrire("magasin", $("magasin").value));
+const statut = t => { $("statut").textContent = t; };
+
+/* Conditions qui rendent un prix non comparable à un prix unitaire simple. */
+function conditions(o) {
+  const avant = norm(o.pre_price_text), apres = norm(o.post_price_text), c = [];
+  if (/\d\s*(\/|pour|for)/.test(String(o.pre_price_text || "").toLowerCase())) c.push("prix pour plusieurs");
+  if (/partir|from/.test(avant)) c.push("« à partir de »");
+  if (/membre|member|carte|card|avec|with/.test(avant + " " + apres)) c.push("membres / carte");
+  if (/\/|lb|kg|100 ?g/.test(String(o.post_price_text || "").toLowerCase())) c.push("prix au poids");
+  return c;
+}
+
+async function produitParCode(code) {
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=product_name,product_name_fr,brands,quantity`);
+  const d = await r.json();
+  if (d.status !== 1) return null;
+  const p = d.product;
+  return { nom: p.product_name_fr || p.product_name || "", marque: (p.brands || "").split(",")[0].trim(), format: p.quantity || "" };
+}
+
+async function circulaires(requete) {
+  const cp = $("cp").value.replace(/\s/g, "").toUpperCase();
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) throw new Error("Entre ton code postal complet (ex. H2X1Y4).");
+  ecrire("cp", $("cp").value);
+  const r = await fetch(`https://backflipp.wishabi.com/flipp/items/search?locale=fr-ca&postal_code=${cp}&q=${encodeURIComponent(requete)}`);
+  const d = await r.json();
+  const jour = auj();
+  return (d.items || [])
+    .filter(x => x.current_price != null && x.current_price !== "")
+    .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "" }))
+    .filter(o => Number.isFinite(o.prix) && (!o.depuis || o.depuis <= jour) && (!o.jusqua || jour <= o.jusqua));
+}
+
+/* Garde les offres dont le nom contient les mots importants de la recherche. */
+function pertinentes(offres, requete) {
+  const mots = norm(requete).split(" ").filter(m => m.length > 2).slice(0, 4);
+  const bonnes = offres.filter(o => { const n = norm(o.nom); return mots.filter(m => n.includes(m)).length >= Math.min(2, mots.length); });
+  return bonnes.length ? bonnes : offres;
+}
+
+async function chercher(entree) {
+  entree = entree.trim();
+  if (!entree) return;
+  $("resultat").hidden = true;
+  try {
+    let produit = null, requete = entree;
+    if (/^\d{8,14}$/.test(entree)) {
+      statut("Recherche du produit…");
+      produit = await produitParCode(entree);
+      if (!produit || !produit.nom) {
+        statut("Code inconnu dans Open Food Facts (souvent le cas hors alimentation) : tape le nom du produit.");
+        $("saisie").value = ""; $("saisie").placeholder = "Nom du produit, ex. écouteurs Solo Buds"; $("saisie").focus();
+        return;
+      }
+      requete = [produit.marque, produit.nom].filter(Boolean).join(" ");
+    }
+    statut("Recherche dans les circulaires…");
+    /* Du plus précis au plus large : « Saputo Feta traditionel » → « Saputo Feta » → « Feta traditionel ». */
+    const essais = [requete];
+    if (produit) {
+      const debut = produit.nom.split(" ").slice(0, 2).join(" ");
+      essais.push([produit.marque, produit.nom.split(" ")[0]].filter(Boolean).join(" "), [produit.marque, debut].filter(Boolean).join(" "), produit.nom);
+    }
+    let offres = [];
+    for (const q of [...new Set(essais.filter(Boolean))]) {
+      offres = pertinentes(await circulaires(q), q);
+      if (offres.length) break;
+    }
+    afficher(produit, requete, offres);
+    statut("");
+  } catch (e) {
+    statut(e.message || "Erreur réseau : réessaie.");
+  }
+}
+
+function afficher(produit, requete, offres) {
+  const magasin = norm($("magasin").value);
+  const simples = offres.filter(o => !o.cond.length);
+  const ici = offres.filter(o => magasin && norm(o.magasin).includes(magasin)).sort((a, b) => a.prix - b.prix);
+  const iciSimple = ici.find(o => !o.cond.length) || ici[0] || null;
+  const meilleur = simples.slice().sort((a, b) => a.prix - b.prix)[0] || null;
+  courant = { nom: produit ? [produit.marque, produit.nom].filter(Boolean).join(" ") : requete, format: produit?.format || "", attendu: iciSimple?.prix ?? null, offre: iciSimple, magasin: $("magasin").value.trim() };
+
+  let h = `<h2>${esc(courant.nom)}${courant.format ? ` <span class="mute">${esc(courant.format)}</span>` : ""}</h2>`;
+  if (iciSimple) {
+    h += `<p class="mute">Prix attendu chez ${esc(iciSimple.magasin)} (circulaire jusqu'au ${esc(iciSimple.jusqua)})</p>
+          <div class="big">${argent(iciSimple.prix)}</div>
+          <p class="mute">${esc(iciSimple.nom)}</p>
+          ${iciSimple.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}
+          ${iciSimple.histoire ? `<span class="tag">${esc(iciSimple.histoire)}</span>` : ""}
+          <div class="alerte">Si la tablette ou la caisse affiche plus que ${argent(iciSimple.prix)} : ${iciSimple.prix <= 15 ? "l'article doit être <b>gratuit</b>" : `tu paies <b>${argent(iciSimple.prix - 15)}</b> (prix annoncé moins 15 $)`}. Introuvable? Demande un produit équivalent au même prix.</div>`;
+  } else if ($("magasin").value.trim()) {
+    h += `<p>Pas en circulaire chez <b>${esc($("magasin").value)}</b> cette semaine : le prix normal s'applique.</p>`;
+  } else {
+    h += `<p class="mute">Indique ton magasin plus haut pour voir le prix attendu ici.</p>`;
+  }
+  if (meilleur && (!iciSimple || meilleur.prix < iciSimple.prix - 0.009)) {
+    const eco = iciSimple ? ` — <span class="gain">${argent(iciSimple.prix - meilleur.prix)} de moins</span>` : "";
+    h += `<p style="margin-top:12px">Meilleur prix autour de toi : <b>${argent(meilleur.prix)}</b> chez ${esc(meilleur.magasin)}${eco}. <span class="mute">Certaines chaînes acceptent l'appariement de prix : montre la circulaire et demande.</span></p>`;
+  }
+  const autres = offres.filter(o => o !== iciSimple).sort((a, b) => a.prix - b.prix).slice(0, 6);
+  if (autres.length) h += `<details><summary>Autres circulaires (${autres.length})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)}</span> ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}</span><b>${argent(o.prix)}</b></li>`).join("")}</ul></details>`;
+  if (!offres.length) h += `<p class="mute">Aucune circulaire autour de toi pour cet article cette semaine.</p>`;
+  h += `<div class="row" style="margin-top:12px"><button id="btnAjout">Ajouter au panier</button></div>`;
+  $("resultat").innerHTML = h;
+  $("resultat").hidden = false;
+  $("btnAjout").addEventListener("click", ajouter);
+  $("resultat").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+}
+
+function ajouter() {
+  if (!courant) return;
+  panier.push({ id: Date.now(), nom: courant.nom, attendu: courant.attendu, magasin: courant.magasin, jusqua: courant.offre?.jusqua || "", paye: null, date: auj() });
+  ecrire("panier", panier); dessinerPanier();
+  statut("Ajouté. Scanne le suivant.");
+}
+
+/* Compensation prévue par la politique d'exactitude des prix (OPC). */
+const compensation = (paye, annonce) => annonce <= 15 ? paye : Math.min(paye, paye - annonce + 15);
+
+function dessinerPanier() {
+  $("panierVide").hidden = panier.length > 0;
+  const total = panier.reduce((s, a) => s + (a.attendu ?? 0), 0);
+  const aReclamer = panier.reduce((s, a) => s + (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009 ? compensation(a.paye, a.attendu) : 0), 0);
+  $("totalPanier").textContent = panier.length ? `· attendu ${argent(total)}${aReclamer ? ` · à réclamer ${argent(aReclamer)}` : ""}` : "";
+  $("panier").innerHTML = panier.map(a => {
+    let verdict = "";
+    if (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009)
+      verdict = `<div class="gain">Erreur de prix : réclame ${argent(compensation(a.paye, a.attendu))}</div>`;
+    else if (a.paye != null && a.attendu != null) verdict = `<div class="mute">Prix correct</div>`;
+    return `<li><span>${esc(a.nom)}<br><span class="mute">attendu ${a.attendu != null ? argent(a.attendu) : "prix normal"}</span>${verdict}</span>
+      <span style="flex:0 0 110px"><label for="p${a.id}" style="margin:0">Payé</label><input id="p${a.id}" data-id="${a.id}" inputmode="decimal" placeholder="0,00" value="${a.paye ?? ""}"></span></li>`;
+  }).join("");
+}
+
+$("panier").addEventListener("change", e => {
+  const a = panier.find(x => String(x.id) === e.target.dataset.id);
+  if (!a) return;
+  const v = parseFloat(e.target.value.replace(",", "."));
+  a.paye = Number.isFinite(v) ? v : null;
+  ecrire("panier", panier); dessinerPanier();
+});
+
+$("btnVider").addEventListener("click", () => { panier = []; ecrire("panier", panier); dessinerPanier(); $("copie").textContent = ""; });
+
+$("btnCopier").addEventListener("click", async () => {
+  const lignes = panier.filter(a => a.paye != null || a.attendu != null).map(a => `[[achat]]\nproduit = ${JSON.stringify(a.nom)}\nrecherche = ${JSON.stringify(a.nom.split(" ").slice(0, 3).join(" "))}\nmagasin = ${JSON.stringify(a.magasin || "à préciser")}\nprix_paye = ${(a.paye ?? a.attendu).toFixed(2)}\ndate_achat = "${a.date}"\nlien = ""\n`);
+  if (!lignes.length) { $("copie").textContent = "Rien à copier : entre au moins un prix."; return; }
+  try { await navigator.clipboard.writeText(lignes.join("\n")); $("copie").textContent = "Copié : colle-le dans config/achats.toml du Chasseur."; }
+  catch { $("copie").textContent = "Copie refusée par le navigateur."; }
+});
+
+/* Caméra : détecteur natif (Chrome Android) ou ZXing (iPhone et autres). */
+let flux = null, lecteurZX = null;
+async function chargerZXing() {
+  if (window.ZXing) return;
+  await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
+}
+function arreterCam() {
+  flux?.getTracks().forEach(t => t.stop()); flux = null;
+  lecteurZX?.reset(); lecteurZX = null;
+  $("video").style.display = "none"; $("btnCam").textContent = "Ouvrir la caméra";
+}
+function trouve(code) { arreterCam(); navigator.vibrate?.(80); $("saisie").value = code; chercher(code); }
+
+$("btnCam").addEventListener("click", async () => {
+  if (flux || lecteurZX) return arreterCam();
+  const video = $("video");
+  try {
+    if ("BarcodeDetector" in window) {
+      flux = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      video.srcObject = flux; video.style.display = "block"; await video.play();
+      $("btnCam").textContent = "Fermer la caméra";
+      const det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+      const boucle = async () => {
+        if (!flux) return;
+        try { const c = await det.detect(video); if (c.length) return trouve(c[0].rawValue); } catch {}
+        requestAnimationFrame(boucle);
+      };
+      boucle();
+    } else {
+      statut("Chargement du lecteur…");
+      await chargerZXing();
+      video.style.display = "block"; $("btnCam").textContent = "Fermer la caméra"; statut("");
+      lecteurZX = new ZXing.BrowserMultiFormatReader();
+      lecteurZX.decodeFromConstraints({ video: { facingMode: "environment" } }, video, r => { if (r) trouve(r.getText()); });
+    }
+  } catch {
+    arreterCam();
+    statut("Caméra indisponible : utilise « Photo du code » ou tape le code.");
+  }
+});
+
+$("btnPhoto").addEventListener("click", () => $("photo").click());
+$("photo").addEventListener("change", async () => {
+  const f = $("photo").files[0];
+  if (!f) return;
+  statut("Lecture de la photo…");
+  try {
+    if ("BarcodeDetector" in window) {
+      const c = await new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] }).detect(await createImageBitmap(f));
+      if (c.length) return trouve(c[0].rawValue);
+    } else {
+      await chargerZXing();
+      const url = URL.createObjectURL(f);
+      try { const r = await new ZXing.BrowserMultiFormatReader().decodeFromImageUrl(url); return trouve(r.getText()); } finally { URL.revokeObjectURL(url); }
+    }
+    statut("Code illisible : rapproche-toi ou tape-le.");
+  } catch { statut("Code illisible : rapproche-toi ou tape-le."); }
+  finally { $("photo").value = ""; }
+});
+
+$("btnCherche").addEventListener("click", () => chercher($("saisie").value));
+$("saisie").addEventListener("keydown", e => { if (e.key === "Enter") chercher($("saisie").value); });
+
+$("magasins").innerHTML = ["Metro","IGA","Maxi","Super C","Provigo","Walmart","Costco","Canadian Tire","Pharmaprix","Jean Coutu","Dollarama","Best Buy","Rona","Home Depot","Adonis","Avril"].map(m => `<option value="${m}">`).join("");
+dessinerPanier();
+}
+</script>
+</body>
+</html>
