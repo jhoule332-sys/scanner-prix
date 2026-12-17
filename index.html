@@ -201,6 +201,13 @@ li.article .paye input{padding:8px;text-align:right}
 </section>
 
 <!-- ===== Outils ===== -->
+<section data-vue="outils" hidden>
+  <h2>🔔 Mes alertes de prix</h2>
+  <p class="mute" style="margin-top:0">Tu reçois une notification ntfy dès qu'une circulaire autour de toi passe sous ton prix.</p>
+  <div id="mesAlertes"></div>
+  <p id="alertesInfo" class="mute"></p>
+</section>
+
 <section data-vue="outils" hidden id="comparateur">
   <h2>Quel format est le moins cher?</h2>
   <p class="mute">Entre le prix et le format de chaque article : 1,89 L contre 500 ml, 1 kg contre 2 lb… On ramène tout à la même unité.</p>
@@ -559,7 +566,13 @@ function afficher(produit, requete, toutes) {
     }
   }
 
-  h += `<button class="alt" id="btnSouhait" style="width:100%;margin-top:12px">🔔 M'avertir quand le prix baisse</button><p id="souhaitInfo" class="mute"></p>`;
+  const dejaAlerte = lire("souhaits", []).find(x => x.recherche === motsAlerte(requete));
+  h += `<button class="alt" id="btnSouhait" style="width:100%;margin-top:12px">${dejaAlerte ? `🔔 Alerte active : sous ${argent(dejaAlerte.prix_max)} (modifier)` : "🔔 M'avertir quand le prix baisse"}</button>
+    <div id="formAlerte" hidden style="margin-top:10px">
+      <label for="prixAlerte">Avertis-moi quand « ${esc(motsAlerte(requete))} » est à ce prix ou moins :</label>
+      <div class="row" style="flex-wrap:nowrap"><input id="prixAlerte" inputmode="decimal" placeholder="ex. 3,99"><button id="btnCreerAlerte" style="flex:0 0 auto">Créer l'alerte</button></div>
+    </div>
+    <p id="souhaitInfo" class="mute" aria-live="polite"></p>`;
 
   const autres = offres.filter(o => o !== meilleur).sort((a, b) => a.prix - b.prix).slice(0, 8);
   if (autres.length) h += `<details><summary>Comparer les magasins (${autres.length + 1})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br><span class="mute">${esc(o.nom)}</span><br>${unite(o)}</span><span style="text-align:right"><b>${argent(o.prix)}</b><br><button class="petit alt" data-ajout="${idx(o)}" style="margin-top:4px">Ajouter</button></span></li>`).join("")}</ul></details>`;
@@ -578,26 +591,55 @@ function afficher(produit, requete, toutes) {
   $("resultat").hidden = false;
   $("commentCa").hidden = true;
   $("btnAjout")?.addEventListener("click", () => ajouter(null));
-  $("btnSouhait").addEventListener("click", () => surveiller(requete, meilleur));
+  $("btnSouhait").addEventListener("click", () => ouvrirAlerte(requete, meilleur));
+  $("btnCreerAlerte").addEventListener("click", () => creerAlerte(requete));
+  $("prixAlerte").addEventListener("keydown", e => { if (e.key === "Enter") creerAlerte(requete); });
   $("resultat").querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => { ajouter(dernieresOffres[+b.dataset.ajout]); b.textContent = "✓ Ajouté"; b.classList.add("alt"); }));
   $("resultat").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
 }
 
 /* Liste de souhaits : prépare un bloc pour config/souhaits.toml du Chasseur (alerte ntfy chaque matin). */
-const EDITER_SOUHAITS = "https://github.com/jhoule332-sys/chasseur-economies/edit/main/config/souhaits.toml";
-async function surveiller(requete, offre) {
-  const hi = historiquePour(requete);
-  const suggere = hi?.j90?.prix ?? (offre ? offre.prix * 0.9 : null);
-  const r = prompt(`Alerte quand « ${requete} » passe sous quel prix?`, suggere != null ? suggere.toFixed(2) : "");
-  if (r == null) return;
-  const max = parseFloat(r.replace(",", "."));
-  if (!Number.isFinite(max) || max <= 0) { $("souhaitInfo").textContent = "Prix invalide."; return; }
-  const mots = norm(requete).split(" ").filter(m => m.length > 2).slice(0, 3).join(" ");
-  const bloc = `\n[[souhait]]\nrecherche = ${JSON.stringify(mots)}\nprix_max = ${max.toFixed(2)}\nmagasins = []\n`;
-  const souhaits = lire("souhaits", []); souhaits.push({ recherche: mots, prix_max: max }); ecrire("souhaits", souhaits);
-  try { await navigator.clipboard.writeText(bloc); } catch {}
-  $("souhaitInfo").innerHTML = `Copié. <a href="${EDITER_SOUHAITS}" target="_blank" rel="noopener">Ouvre ta liste de souhaits sur GitHub</a>, colle à la fin, puis « Commit changes ». Tu recevras une alerte ntfy dès qu'une circulaire passe sous ${argent(max)}.`;
+const motsAlerte = requete => norm(requete).split(" ").filter(m => m.length > 2).slice(0, 3).join(" ");
+/* Une alerte = une demande GitHub déjà remplie ; le robot l'applique dans la minute et te confirme sur ntfy. */
+const DEPOT = "https://github.com/jhoule332-sys/chasseur-economies";
+function lienCommande(cmd, titre) {
+  const corps = `Touche « Submit new issue » ci-dessous : le robot s'occupe du reste et te confirme sur ntfy.\n\n${JSON.stringify(cmd)}`;
+  return `${DEPOT}/issues/new?title=${encodeURIComponent(titre)}&body=${encodeURIComponent(corps)}`;
 }
+function ouvrirAlerte(requete, offre) {
+  const hi = historiquePour(requete);
+  const deja = lire("souhaits", []).find(x => x.recherche === motsAlerte(requete));
+  const suggere = deja?.prix_max ?? hi?.j90?.prix ?? (offre ? offre.prix * 0.9 : null);
+  $("formAlerte").hidden = false;
+  if (suggere != null) $("prixAlerte").value = suggere.toFixed(2).replace(".", ",");
+  $("prixAlerte").focus();
+}
+function creerAlerte(requete) {
+  const max = parseFloat(String($("prixAlerte").value).replace(",", "."));
+  if (!Number.isFinite(max) || max <= 0) { $("souhaitInfo").textContent = "Entre un prix, ex. 3,99."; return; }
+  const recherche = motsAlerte(requete);
+  window.open(lienCommande({ action: "ajouter", recherche, prix_max: max }, `Alerte : ${recherche} à ${max.toFixed(2)} $ ou moins`), "_blank", "noopener");
+  const liste = lire("souhaits", []).filter(x => x.recherche !== recherche);
+  liste.push({ recherche, prix_max: max, date: auj() }); ecrire("souhaits", liste);
+  $("formAlerte").hidden = true;
+  $("btnSouhait").textContent = `🔔 Alerte : sous ${argent(max)} (modifier)`;
+  $("souhaitInfo").innerHTML = `<b>Dernière étape :</b> sur la page GitHub qui vient de s'ouvrir, touche <b>« Submit new issue »</b>. Tu recevras une confirmation ntfy dans la minute, puis une notification dès qu'une circulaire autour de toi passe à ${argent(max)} ou moins.`;
+  dessinerAlertes();
+}
+function dessinerAlertes() {
+  const z = $("mesAlertes"); if (!z) return;
+  const liste = lire("souhaits", []).filter(x => x.prix_max != null);
+  z.innerHTML = liste.length
+    ? `<ul>${liste.map((x, i) => `<li><span><b>${esc(x.recherche)}</b><br><span class="mute">à ${argent(+x.prix_max)} ou moins</span></span><button class="x" data-retireralerte="${i}" aria-label="Supprimer l'alerte ${esc(x.recherche)}">✕</button></li>`).join("")}</ul>`
+    : `<p class="mute">Aucune alerte. Cherche un article dans 📷 Scanner, puis touche « 🔔 M'avertir quand le prix baisse ».</p>`;
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-retireralerte]"); if (!b) return;
+  const liste = lire("souhaits", []).filter(x => x.prix_max != null), x = liste[+b.dataset.retireralerte]; if (!x) return;
+  window.open(lienCommande({ action: "retirer", recherche: x.recherche }, `Alerte retirée : ${x.recherche}`), "_blank", "noopener");
+  ecrire("souhaits", liste.filter(y => y !== x)); dessinerAlertes();
+  $("alertesInfo").innerHTML = `Sur la page GitHub, touche <b>« Submit new issue »</b> pour confirmer la suppression.`;
+});
 
 /* Pour l'optimiseur : meilleur prix simple par magasin pour cet article (plus Maxi via Imbattable). */
 function optionsDe(offres) {
@@ -971,6 +1013,7 @@ $("saisie").addEventListener("keydown", e => { if (e.key === "Enter") chercher($
 $("magasins").innerHTML = ["Metro","IGA","Maxi","Super C","Provigo","Walmart","Costco","Canadian Tire","Pharmaprix","Jean Coutu","Dollarama","Best Buy","Rona","Home Depot","Adonis","Avril"].map(m => `<option value="${m}">`).join("");
 dessinerPanier();
 majLieu();
+dessinerAlertes();
 if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(String(lire("cp", "")).toUpperCase().replace(/\s/g, ""))) ouvrirReglages(true);
 }
 </script>
