@@ -7,6 +7,7 @@ Le code postal vient de la variable d'environnement CODE_POSTAL (secret GitHub).
 Bibliothèque standard seulement.
 """
 import json
+import urllib.parse
 import os
 import sys
 import time
@@ -18,6 +19,9 @@ from pathlib import Path
 ICI = Path(__file__).resolve().parent
 HISTO = ICI / "data" / "historique.json"
 RESUME = ICI / "data" / "resume.json"
+MAGASINS = ICI / "data" / "magasins.json"
+OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+            "https://maps.mail.ru/osm/tools/overpass/api/interpreter"]
 API = "https://backflipp.wishabi.com/flipp"
 GARDER_JOURS = 400
 
@@ -109,6 +113,52 @@ def resumer(histo: dict, aujourdhui: date) -> dict:
     return {"depuis": histo["depuis"], "maj": a, "articles": articles}
 
 
+def magasins(cp: str) -> None:
+    """Liste des épiceries, pharmacies et dépanneurs de la région (OpenStreetMap), une fois par semaine.
+    Ce sont des adresses publiques de commerces : le fichier ne contient pas ta position,
+    l'app calcule elle-même la distance depuis ton code postal."""
+    if MAGASINS.exists():
+        vieux = json.loads(MAGASINS.read_text(encoding="utf-8"))
+        if (date.today() - date.fromisoformat(vieux.get("maj", "2000-01-01"))).days < 7:
+            return
+    ua = {"User-Agent": "scanner-prix (archive hebdomadaire)"}
+    q = urllib.parse.urlencode({"postalcode": f"{cp[:3]} {cp[3:]}", "country": "ca", "format": "json", "limit": 1})
+    with urllib.request.urlopen(urllib.request.Request(f"https://nominatim.openstreetmap.org/search?{q}", headers=ua), timeout=30) as r:
+        geo = json.loads(r.read())
+    if not geo:
+        print("Code postal introuvable sur la carte : liste des magasins non mise à jour.")
+        return
+    lat, lon = float(geo[0]["lat"]), float(geo[0]["lon"])
+    zone = f"(around:70000,{lat},{lon})"
+    requete = (f'[out:json][timeout:120];(nwr["shop"~"^(supermarket|convenience|chemist|pharmacy|wholesale|department_store|variety_store)$"]{zone};'
+               f'nwr["amenity"="pharmacy"]{zone};);out center tags qt;')
+    donnees = None
+    for essai in range(6):
+        serveur = OVERPASS[essai % len(OVERPASS)]
+        try:
+            req = urllib.request.Request(serveur, data=urllib.parse.urlencode({"data": requete}).encode(), headers=ua)
+            with urllib.request.urlopen(req, timeout=180) as r:
+                donnees = json.loads(r.read())
+            break
+        except Exception as e:   # serveur saturé : on attend et on réessaie ailleurs
+            print(f"Overpass {serveur} : {e}")
+            time.sleep(30)
+    if not donnees:
+        print("Carte indisponible : on garde l'ancienne liste des magasins.")
+        return
+    liste = []
+    for e in donnees.get("elements", []):
+        t = e.get("tags", {})
+        la, lo = e.get("lat", e.get("center", {}).get("lat")), e.get("lon", e.get("center", {}).get("lon"))
+        nom = t.get("name") or t.get("brand")
+        if la is None or not nom:
+            continue
+        liste.append({"n": nom, "b": t.get("brand", ""), "v": t.get("addr:city", ""), "la": round(la, 5), "lo": round(lo, 5)})
+    MAGASINS.write_text(json.dumps({"maj": str(date.today()), "source": "© OpenStreetMap (ODbL)", "magasins": liste},
+                                   ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"{len(liste)} magasins dans la région.")
+
+
 def main() -> None:
     cp = os.environ.get("CODE_POSTAL", "").replace(" ", "").upper()
     if len(cp) != 6:
@@ -116,6 +166,10 @@ def main() -> None:
     aujourdhui = date.today()
     histo = json.loads(HISTO.read_text(encoding="utf-8")) if HISTO.exists() else \
         {"depuis": str(aujourdhui), "flyers_vus": [], "articles": {}}
+    try:
+        magasins(cp)
+    except Exception as e:
+        print(f"Magasins non mis à jour : {e}")
     n = archiver(cp, histo)
     elaguer(histo, aujourdhui)
     HISTO.parent.mkdir(exist_ok=True)
