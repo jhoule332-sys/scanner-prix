@@ -95,6 +95,9 @@ def resumer(histo: dict, aujourdhui: date) -> dict:
             b = meilleur(fiche["p"], debut, a)
             if b:
                 ligne[k] = b
+        actuel = [p for p in fiche["p"] if p[0] <= a <= p[1]]
+        if actuel:
+            ligne["actuel"] = min(actuel, key=lambda x: x[2])
         avenir = [p for p in fiche["p"] if p[0] > a]
         if avenir:
             ligne["avenir"] = min(avenir, key=lambda x: x[2])

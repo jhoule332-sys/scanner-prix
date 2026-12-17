@@ -99,6 +99,27 @@ li.pris>span:first-child{text-decoration:line-through;opacity:.6}
   <p id="copie" class="mute"></p>
 </section>
 
+<section data-vue="panier" hidden>
+  <h2>Optimiser ma tournée</h2>
+  <p class="mute">Combien d'arrêts valent la peine? Compare l'économie au coût de chaque magasin de plus (essence, temps).</p>
+  <div class="two">
+    <div><label for="coutArret">Coût d'un arrêt</label><input id="coutArret" inputmode="decimal" value="4"></div>
+    <div><label for="avecMaxi">Imbattable Maxi</label><select id="avecMaxi"><option value="1">J'ai un Maxi proche</option><option value="0">Pas de Maxi</option></select></div>
+  </div>
+  <div id="tournee" style="margin-top:10px"></div>
+</section>
+
+<section data-vue="panier" hidden>
+  <h2>Vérifier mon reçu (photo)</h2>
+  <p class="mute">Prends ton reçu en photo : l'app lit les prix et les compare à ta liste. La lecture se fait dans ton téléphone, rien n'est envoyé.</p>
+  <label for="recuMagasin">Reçu de quel magasin?</label>
+  <select id="recuMagasin"></select>
+  <div class="row" style="margin-top:10px"><button id="btnRecu">Photographier le reçu</button></div>
+  <input type="file" id="photoRecu" accept="image/*" capture="environment" hidden>
+  <p id="recuStatut" class="mute" aria-live="polite"></p>
+  <div id="recuResultat"></div>
+</section>
+
 <section data-vue="imb" hidden>
   <h2>Imbattable Maxi : tout faire en un seul arrêt</h2>
   <p class="mute">Maxi égale le prix d'une circulaire d'un concurrent de ta région pour un article identique. Au lieu de courir les magasins, apporte cette liste au Maxi.</p>
@@ -176,10 +197,27 @@ async function circulaires(requete) {
   const jour = auj();
   return (d.items || [])
     .filter(x => x.current_price != null && x.current_price !== "")
-    .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "", lien: x.flyer_item_id ? `https://flipp.com/fr-ca/item/${x.flyer_item_id}` : "" }))
+    .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "", apres: x.post_price_text || "", lien: x.flyer_item_id ? `https://flipp.com/fr-ca/item/${x.flyer_item_id}` : "" }))
     .filter(o => Number.isFinite(o.prix) && (!o.jusqua || jour <= o.jusqua))
     .map(o => ({ ...o, avenir: !!o.depuis && o.depuis > jour }));
 }
+
+/* Prix à l'unité : lit le format dans le nom de l'article (« 454 g », « 6 x 355 ml », « 1,89 L »). */
+function formatDe(texte) {
+  const t = String(texte || "").toLowerCase().replace(/(\d),(\d)/g, "$1.$2");
+  if (/\d(\.\d+)?\s*(g|kg|ml|l)?\s*(-|à|ou|or)\s*\d+(\.\d+)?\s*(g|kg|ml|l)\b/.test(t)) return null;      // plage de formats : pas comparable
+  let n = 1, q, u, m = t.match(/(\d+)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/);
+  if (m) { n = +m[1]; q = +m[2]; u = m[3]; }
+  else { m = t.match(/(\d+(?:\.\d+)?)\s*(kg|g|ml|l)\b/); if (!m) return null; q = +m[1]; u = m[2]; }
+  const qte = (u === "kg" || u === "l" ? q * 1000 : q) * n;
+  return qte > 0 ? { qte, unite: u === "g" || u === "kg" ? "100 g" : "100 ml" } : null;
+}
+function prixUnite(o) {
+  if (o.cond?.includes("prix au poids")) return null;
+  const f = formatDe(o.nom);
+  return f ? { valeur: o.prix / f.qte * 100, unite: f.unite } : null;
+}
+const unite = o => { const u = prixUnite(o); return u ? `<span class="mute">${argent(u.valeur)}/${u.unite}</span>` : ""; };
 
 /* Lien de recherche sur le site du magasin (sinon recherche Google). */
 const SITES = [
@@ -293,7 +331,7 @@ function afficher(produit, requete, toutes) {
   let h = `<h2>${esc(courant.nom)}${courant.format ? ` <span class="mute">${esc(courant.format)}</span>` : ""}</h2>`;
   if (iciSimple) {
     h += `<p class="mute">Prix attendu chez ${esc(iciSimple.magasin)} (circulaire jusqu'au ${esc(iciSimple.jusqua)})</p>
-          <div class="big">${argent(iciSimple.prix)}</div>
+          <div class="big">${argent(iciSimple.prix)}</div>${unite(iciSimple)}
           <p class="mute">${esc(iciSimple.nom)}</p>
           ${iciSimple.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}
           ${iciSimple.histoire ? `<span class="tag">${esc(iciSimple.histoire)}</span>` : ""}
@@ -306,16 +344,22 @@ function afficher(produit, requete, toutes) {
   }
   if (meilleur && (!iciSimple || meilleur.prix < iciSimple.prix - 0.009)) {
     const eco = iciSimple ? ` — <span class="gain">${argent(iciSimple.prix - meilleur.prix)} de moins</span>` : "";
-    h += `<p style="margin-top:12px">Meilleur prix autour de toi : <b>${argent(meilleur.prix)}</b> chez ${esc(meilleur.magasin)}${eco}. <span class="mute">${imbattable(meilleur).ok ? `<span class="tag">Imbattable Maxi possible</span>` : ""}</span></p><div class="row"><span>${liens(meilleur)}</span><button class="petit" data-ajout="${offres.indexOf(meilleur)}" style="flex:0 0 auto">Ajouter (${esc(meilleur.magasin)})</button></div>`;
+    h += `<p style="margin-top:12px">Meilleur prix autour de toi : <b>${argent(meilleur.prix)}</b> ${unite(meilleur)} chez ${esc(meilleur.magasin)}${eco}. <span class="mute">${imbattable(meilleur).ok ? `<span class="tag">Imbattable Maxi possible</span>` : ""}</span></p><div class="row"><span>${liens(meilleur)}</span><button class="petit" data-ajout="${offres.indexOf(meilleur)}" style="flex:0 0 auto">Ajouter (${esc(meilleur.magasin)})</button></div>`;
   }
   h += blocHistorique(requete, meilleur || iciSimple, toutes.filter(o => o.avenir));
-  const autres = offres.filter(o => o !== iciSimple).sort((a, b) => a.prix - b.prix).slice(0, 6);
-  if (autres.length) h += `<details><summary>Autres circulaires (${autres.length})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)}</span> ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br>${liens(o)}</span><span style="text-align:right"><b>${argent(o.prix)}</b><br><button class="petit alt" data-ajout="${offres.indexOf(o)}">Ajouter</button></span></li>`).join("")}</ul></details>`;
+  const autres = offres.filter(o => o !== iciSimple).sort((a, b) => a.prix - b.prix).slice(0, 8);
+  const parUnite = offres.filter(o => prixUnite(o) && !o.cond.length);
+  const unites = new Set(parUnite.map(o => prixUnite(o).unite));
+  const meilleurUnite = unites.size === 1 && parUnite.length > 1 ? parUnite.slice().sort((a, b) => prixUnite(a).valeur - prixUnite(b).valeur)[0] : null;
+  if (meilleurUnite && meilleurUnite !== meilleur) h += `<p class="alerte ok">Au poids, le plus avantageux : <b>${esc(meilleurUnite.nom)}</b> chez ${esc(meilleurUnite.magasin)}, ${argent(prixUnite(meilleurUnite).valeur)}/${prixUnite(meilleurUnite).unite} (${argent(meilleurUnite.prix)} le format).</p>`;
+  if (autres.length) h += `<details><summary>Autres circulaires (${autres.length})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)}</span> ${o === meilleurUnite ? `<span class="tag">meilleur au poids</span>` : ""} ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br>${liens(o)}</span><span style="text-align:right"><b>${argent(o.prix)}</b><br>${unite(o)}<br><button class="petit alt" data-ajout="${offres.indexOf(o)}">Ajouter</button></span></li>`).join("")}</ul></details>`;
   if (!offres.length) h += `<p class="mute">Aucune circulaire autour de toi pour cet article cette semaine.</p>`;
+  h += `<div class="row" style="margin-top:12px"><button class="alt" id="btnSouhait">Surveiller ce prix</button></div><p id="souhaitInfo" class="mute"></p>`;
   h += `<div class="row" style="margin-top:12px"><button id="btnAjout">${iciSimple ? `Ajouter (${esc(iciSimple.magasin)})` : "Ajouter au panier (prix normal)"}</button></div>`;
   $("resultat").innerHTML = h;
   $("resultat").hidden = false;
   $("btnAjout").addEventListener("click", () => ajouter(iciSimple));
+  $("btnSouhait").addEventListener("click", () => surveiller(requete, meilleur || iciSimple));
   $("resultat").querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => ajouter(dernieresOffres[+b.dataset.ajout])));
   $("resultat").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
 }
@@ -349,12 +393,40 @@ function blocHistorique(requete, actuel, avenirFlipp) {
   return h;
 }
 
+/* Liste de souhaits : prépare un bloc pour config/souhaits.toml du Chasseur (alerte ntfy chaque matin). */
+const EDITER_SOUHAITS = "https://github.com/jhoule332-sys/chasseur-economies/edit/main/config/souhaits.toml";
+async function surveiller(requete, offre) {
+  const hi = historiquePour(requete);
+  const suggere = hi?.j90?.prix ?? (offre ? offre.prix * 0.9 : null);
+  const r = prompt(`Alerte quand « ${requete} » passe sous quel prix?`, suggere != null ? suggere.toFixed(2) : "");
+  if (r == null) return;
+  const max = parseFloat(r.replace(",", "."));
+  if (!Number.isFinite(max) || max <= 0) { $("souhaitInfo").textContent = "Prix invalide."; return; }
+  const mots = norm(requete).split(" ").filter(m => m.length > 2).slice(0, 3).join(" ");
+  const bloc = `\n[[souhait]]\nrecherche = ${JSON.stringify(mots)}\nprix_max = ${max.toFixed(2)}\nmagasins = []\n`;
+  const souhaits = lire("souhaits", []); souhaits.push({ recherche: mots, prix_max: max }); ecrire("souhaits", souhaits);
+  try { await navigator.clipboard.writeText(bloc); } catch {}
+  $("souhaitInfo").innerHTML = `Copié. <a href="${EDITER_SOUHAITS}" target="_blank" rel="noopener">Ouvre ta liste de souhaits sur GitHub</a>, colle à la fin, puis « Commit changes ». Tu recevras une alerte ntfy dès qu'une circulaire passe sous ${argent(max)}.`;
+}
+
+/* Pour l'optimiseur : meilleur prix simple par magasin pour cet article (plus Maxi via Imbattable). */
+function optionsDe(offres) {
+  const best = {};
+  for (const o of offres) {
+    if (o.cond.length) continue;
+    if (!best[o.magasin] || o.prix < best[o.magasin]) best[o.magasin] = o.prix;
+    if (imbattable(o).ok && (!best.Maxi || o.prix < best.Maxi)) best.Maxi = o.prix;
+  }
+  return best;
+}
+
 function ajouter(offre) {
   if (!courant) return;
   const o = offre || null;
   panier.push({ id: Date.now(), nom: o ? o.nom : courant.nom, recherche: courant.nom, attendu: o ? o.prix : null,
     magasin: o ? o.magasin : (courant.magasin || "Sans magasin"), jusqua: o?.jusqua || "", lien: o?.lien || "",
-    cond: o?.cond || [], pris: false, paye: null, date: auj() });
+    cond: o?.cond || [], pris: false, paye: null, date: auj(),
+    options: optionsDe(dernieresOffres) });
   ecrire("panier", panier); dessinerPanier();
   statut(`Ajouté à ta liste ${o ? "pour " + o.magasin : ""}. Scanne le suivant.`);
 }
@@ -384,7 +456,107 @@ function dessinerPanier() {
     }).join("")}</ul></div>`;
   }).join("");
   dessinerImbattables();
+  dessinerTournee();
+  const choix = $("recuMagasin").value;
+  $("recuMagasin").innerHTML = magasins.map(m => `<option${m === choix ? " selected" : ""}>${esc(m)}</option>`).join("") || `<option value="">Ta liste est vide</option>`;
 }
+
+/* Choisit, pour 1, 2, 3… magasins, la combinaison la moins chère (prix + coût des arrêts). */
+function dessinerTournee() {
+  const zone = $("tournee"); if (!zone) return;
+  const items = panier.filter(a => a.options && Object.keys(a.options).length);
+  if (items.length < 2) { zone.innerHTML = `<p class="mute">Ajoute au moins 2 articles trouvés en circulaire pour comparer les tournées.</p>`; return; }
+  const cout = parseFloat(String($("coutArret").value).replace(",", ".")) || 0;
+  const maxi = $("avecMaxi").value === "1";
+  const freq = {};
+  for (const a of items) for (const m of Object.keys(a.options)) if (maxi || m !== "Maxi") freq[m] = (freq[m] || 0) + 1;
+  const magasins = Object.keys(freq).sort((x, y) => freq[y] - freq[x]).slice(0, 12);
+  const prixNormal = a => Math.max(...Object.values(a.options)) * 1.15;   // pas en solde : estimation du prix régulier
+  const evaluer = set => {
+    let total = 0, manquants = 0; const choix = [];
+    for (const a of items) {
+      let best = null;
+      for (const m of set) if (a.options[m] != null && (!best || a.options[m] < best.prix)) best = { magasin: m, prix: a.options[m] };
+      if (!best) { best = { magasin: set[0], prix: prixNormal(a), estime: true }; manquants++; }
+      total += best.prix; choix.push(best);
+    }
+    return { set, total, manquants, choix, score: total + cout * set.length };
+  };
+  const parTaille = {};
+  for (let masque = 1; masque < 1 << magasins.length; masque++) {
+    const set = magasins.filter((_, i) => masque & (1 << i));
+    if (set.length > 4) continue;
+    const r = evaluer(set);
+    if (!parTaille[set.length] || r.score < parTaille[set.length].score) parTaille[set.length] = r;
+  }
+  const plans = Object.values(parTaille).sort((x, y) => x.set.length - y.set.length);
+  const meilleur = plans.reduce((x, y) => (y.score < x.score ? y : x));
+  const actuel = [...new Set(items.map(a => a.magasin))];
+  const actuelTotal = items.reduce((s, a) => s + (a.attendu ?? prixNormal(a)), 0) + cout * actuel.length;
+  zone.innerHTML = `<ul>${plans.map(p => `<li><span><b>${p.set.length} arrêt${p.set.length > 1 ? "s" : ""}</b> : ${esc(p.set.join(", "))}${p === meilleur ? ` <span class="tag">le plus avantageux</span>` : ""}<br><span class="mute">articles ${argent(p.total)} + arrêts ${argent(cout * p.set.length)}${p.manquants ? ` · ${p.manquants} au prix normal estimé` : ""}</span></span><span style="text-align:right"><b>${argent(p.score)}</b><br><button class="petit alt" data-plan="${p.set.length}">Appliquer</button></span></li>`).join("")}</ul>
+    <p class="mute">Ta liste actuelle : ${actuel.length} arrêt${actuel.length > 1 ? "s" : ""}, ${argent(actuelTotal)} tout compris.${meilleur.score < actuelTotal - 0.5 ? ` <span class="gain">Le meilleur plan te fait sauver ${argent(actuelTotal - meilleur.score)}.</span>` : ""}</p>`;
+  zone.querySelectorAll("[data-plan]").forEach(b => b.addEventListener("click", () => {
+    const p = parTaille[b.dataset.plan];
+    items.forEach((a, i) => { const c = p.choix[i]; if (c.estime) { a.magasin = c.magasin; a.attendu = null; } else { a.magasin = c.magasin; a.attendu = c.prix; if (c.magasin === "Maxi" && !/égalé/.test(a.nom)) a.nom += " (Imbattable)"; } });
+    ecrire("panier", panier); dessinerPanier();
+  }));
+}
+
+/* Reçu : lecture du texte dans le téléphone (Tesseract), puis rapprochement avec la liste. */
+let tesseract = null;
+async function chargerTesseract() {
+  if (window.Tesseract) return window.Tesseract;
+  await new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+  return window.Tesseract;
+}
+function lignesRecu(texte) {
+  const res = [];
+  for (const brut of texte.split("\n")) {
+    const l = brut.replace(/\s+/g, " ").trim();
+    const m = l.match(/^(.*?[A-Za-zÀ-ÿ].*?)\s+(-?\d{1,4}[.,]\d{2})\s*[A-Z*]{0,3}$/);
+    if (!m || /total|tps|tvq|tax|sous|solde|change|visa|debit|débit|master|comptant|remise|economi|épargn/i.test(m[1])) continue;
+    res.push({ texte: m[1], prix: parseFloat(m[2].replace(",", ".")) });
+  }
+  return res;
+}
+function ressemblance(recu, nom) {
+  const a = norm(recu).split(" ").filter(m => m.length > 2).map(m => m.slice(0, 4));
+  const b = norm(nom).split(" ").filter(m => m.length > 2).map(m => m.slice(0, 4));
+  return a.filter(m => b.includes(m)).length;
+}
+async function lireRecu(fichier) {
+  $("recuStatut").textContent = "Lecture du reçu… (la première fois, ça peut prendre 20 à 30 secondes)";
+  $("recuResultat").innerHTML = "";
+  try {
+    const T = await chargerTesseract();
+    const { data } = await T.recognize(fichier, "fra+eng");
+    const lignes = lignesRecu(data.text);
+    if (!lignes.length) { $("recuStatut").textContent = "Aucun prix lu. Reprends la photo bien à plat, en pleine lumière, le reçu remplissant l'image."; return; }
+    const magasinRecu = $("recuMagasin").value;
+    const candidats = panier.filter(a => a.magasin === magasinRecu);
+    const libres = new Set(candidats.map(a => a.id)), trouves = [], autres = [];
+    for (const l of lignes) {
+      let best = null, score = 0;
+      for (const a of candidats) if (libres.has(a.id)) { const s = ressemblance(l.texte, a.nom + " " + (a.recherche || "")); if (s > score) { score = s; best = a; } }
+      if (best && score >= 1) { libres.delete(best.id); best.paye = l.prix; trouves.push({ l, a: best }); } else autres.push(l);
+    }
+    ecrire("panier", panier); dessinerPanier();
+    const erreurs = trouves.filter(t => t.a.attendu != null && t.l.prix > t.a.attendu + 0.009);
+    $("recuStatut").textContent = `${lignes.length} lignes lues, ${trouves.length} rapprochées de ta liste.`;
+    $("recuResultat").innerHTML = (erreurs.length ? `<div class="alerte">${erreurs.length} erreur${erreurs.length > 1 ? "s" : ""} de prix : réclame ${argent(erreurs.reduce((s, t) => s + compensation(t.l.prix, t.a.attendu), 0))} au service à la clientèle, avec ton reçu.</div>` : trouves.length ? `<div class="alerte ok">Aucune erreur trouvée sur les articles rapprochés.</div>` : "")
+      + `<ul>${trouves.map(t => `<li><span>${esc(t.l.texte)}<br><span class="mute">→ ${esc(t.a.nom)}</span></span><b>${argent(t.l.prix)}</b></li>`).join("")}</ul>`
+      + (autres.length ? `<details><summary>Autres lignes du reçu (${autres.length})</summary><ul>${autres.map(l => `<li><span>${esc(l.texte)}</span><b>${argent(l.prix)}</b></li>`).join("")}</ul></details>` : "")
+      + `<p class="mute">Vérifie les rapprochements : la lecture d'un reçu n'est jamais parfaite. Corrige au besoin le champ « Payé » dans ta liste.</p>`;
+  } catch (e) {
+    $("recuStatut").textContent = "La lecture a échoué (connexion?). Réessaie.";
+  }
+}
+$("btnRecu").addEventListener("click", () => $("photoRecu").click());
+$("photoRecu").addEventListener("change", e => { const f = e.target.files?.[0]; if (f) lireRecu(f); e.target.value = ""; });
+$("coutArret").value = lire("coutArret", "4");
+$("avecMaxi").value = lire("avecMaxi", "1");
+$("coutArret").addEventListener("change", () => { ecrire("coutArret", $("coutArret").value); dessinerTournee(); });
+$("avecMaxi").addEventListener("change", () => { ecrire("avecMaxi", $("avecMaxi").value); dessinerTournee(); });
 
 function dessinerImbattables() {
   const jour = auj();
