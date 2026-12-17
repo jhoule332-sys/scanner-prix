@@ -148,7 +148,32 @@ async function circulaires(requete) {
   return (d.items || [])
     .filter(x => x.current_price != null && x.current_price !== "")
     .map(x => ({ magasin: x.merchant_name || "", nom: x.name || "", prix: Number(x.current_price), depuis: (x.valid_from || "").slice(0,10), jusqua: (x.valid_to || "").slice(0,10), cond: conditions(x), histoire: x.sale_story || "" }))
-    .filter(o => Number.isFinite(o.prix) && (!o.depuis || o.depuis <= jour) && (!o.jusqua || jour <= o.jusqua));
+    .filter(o => Number.isFinite(o.prix) && (!o.jusqua || jour <= o.jusqua))
+    .map(o => ({ ...o, avenir: !!o.depuis && o.depuis > jour }));
+}
+
+/* Historique des circulaires archivées chaque jour (data/resume.json, produit par archive.py). */
+let historique = null;
+async function chargerHistorique() {
+  if (historique) return historique;
+  try { const r = await fetch("data/resume.json", {cache: "no-cache"}); historique = r.ok ? await r.json() : {articles: []}; }
+  catch { historique = {articles: []}; }
+  return historique;
+}
+function historiquePour(requete) {
+  const mots = norm(requete).split(" ").filter(m => m.length > 2).slice(0, 4);
+  if (!mots.length || !historique) return null;
+  const besoin = Math.min(2, mots.length);
+  const lignes = historique.articles.filter(a => { const n = norm(a.n); return mots.filter(m => n.includes(m)).length >= besoin; });
+  if (!lignes.length) return null;
+  const res = { depuis: historique.depuis, avenir: [] };
+  for (const k of ["j30", "j90", "j365"]) {
+    let best = null;
+    for (const a of lignes) if (a[k] && (!best || a[k][0] < best.prix)) best = { prix: a[k][0], du: a[k][1], au: a[k][2], magasin: a.m, nom: a.n };
+    res[k] = best;
+  }
+  for (const a of lignes) if (a.avenir) res.avenir.push({ magasin: a.m, nom: a.n, prix: a.avenir[2], depuis: a.avenir[0], jusqua: a.avenir[1], cond: [] });
+  return res;
 }
 
 /* Garde les offres dont le nom contient les mots importants de la recherche. */
@@ -186,6 +211,7 @@ async function chercher(entree) {
       offres = pertinentes(await circulaires(q), q);
       if (offres.length) break;
     }
+    await chargerHistorique();
     afficher(produit, requete, offres);
     statut("");
   } catch (e) {
@@ -193,7 +219,8 @@ async function chercher(entree) {
   }
 }
 
-function afficher(produit, requete, offres) {
+function afficher(produit, requete, toutes) {
+  const offres = toutes.filter(o => !o.avenir);
   const magasin = norm($("magasin").value);
   const simples = offres.filter(o => !o.cond.length);
   const ici = offres.filter(o => magasin && norm(o.magasin).includes(magasin)).sort((a, b) => a.prix - b.prix);
@@ -218,6 +245,7 @@ function afficher(produit, requete, offres) {
     const eco = iciSimple ? ` — <span class="gain">${argent(iciSimple.prix - meilleur.prix)} de moins</span>` : "";
     h += `<p style="margin-top:12px">Meilleur prix autour de toi : <b>${argent(meilleur.prix)}</b> chez ${esc(meilleur.magasin)}${eco}. <span class="mute">Certaines chaînes acceptent l'appariement de prix : montre la circulaire et demande.</span></p>`;
   }
+  h += blocHistorique(requete, meilleur || iciSimple, toutes.filter(o => o.avenir));
   const autres = offres.filter(o => o !== iciSimple).sort((a, b) => a.prix - b.prix).slice(0, 6);
   if (autres.length) h += `<details><summary>Autres circulaires (${autres.length})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)}</span> ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}</span><b>${argent(o.prix)}</b></li>`).join("")}</ul></details>`;
   if (!offres.length) h += `<p class="mute">Aucune circulaire autour de toi pour cet article cette semaine.</p>`;
@@ -226,6 +254,35 @@ function afficher(produit, requete, offres) {
   $("resultat").hidden = false;
   $("btnAjout").addEventListener("click", ajouter);
   $("resultat").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+}
+
+const dateCourte = d => d ? new Date(d + "T12:00").toLocaleDateString("fr-CA", {day: "numeric", month: "short"}) : "";
+function blocHistorique(requete, actuel, avenirFlipp) {
+  const hi = historiquePour(requete);
+  let h = `<h3 style="margin-top:16px">Historique des prix autour de toi</h3>`;
+  if (hi) {
+    const ligne = (titre, b) => b ? `<li><span>${titre} · <span class="mute">${esc(b.magasin)}, ${dateCourte(b.du)}</span></span><b>${argent(b.prix)}</b></li>` : `<li><span>${titre}</span><span class="mute">pas encore de données</span></li>`;
+    h += `<ul>${ligne("Meilleur prix 30 jours", hi.j30)}${ligne("Meilleur prix 3 mois", hi.j90)}${ligne("Meilleur prix 1 an", hi.j365)}</ul>`;
+    const an = hi.j365?.prix;
+    if (actuel && an != null) {
+      if (actuel.prix <= an + 0.009) h += `<div class="alerte" style="border-color:#16a34a">Le prix actuel (${argent(actuel.prix)}) est le <b>plus bas vu</b> depuis le début du suivi : bon moment pour acheter ou faire des réserves.</div>`;
+      else if (hi.j90 && actuel.prix > hi.j90.prix + 0.009) h += `<div class="alerte">Il a déjà été à <b>${argent(hi.j90.prix)}</b> ces 3 derniers mois. Si tu peux attendre, il reviendra probablement en solde.</div>`;
+    }
+    h += `<p class="mute" style="font-size:.85em">Suivi depuis le ${dateCourte(hi.depuis)} : les périodes de 3 mois et 1 an se remplissent au fil des semaines.</p>`;
+  } else {
+    h += `<p class="mute">Pas encore d'historique pour cet article${historique?.depuis ? ` (suivi depuis le ${dateCourte(historique.depuis)})` : ""}.</p>`;
+  }
+  const vus = new Set();
+  const avenir = [...avenirFlipp, ...(hi?.avenir || [])]
+    .filter(o => { const k = norm(o.magasin) + o.prix + o.depuis; if (vus.has(k)) return false; vus.add(k); return true; })
+    .sort((a, b) => a.prix - b.prix);
+  if (avenir.length) {
+    h += `<h3 style="margin-top:16px">Rabais à venir</h3><ul>${avenir.slice(0, 5).map(o => `<li><span>${esc(o.magasin)} · <span class="mute">dès le ${dateCourte(o.depuis)}${o.nom ? " · " + esc(o.nom) : ""}</span> ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}</span><b>${argent(o.prix)}</b></li>`).join("")}</ul>`;
+    if (actuel && avenir[0].prix < actuel.prix - 0.009) h += `<p><span class="gain">Attends le ${dateCourte(avenir[0].depuis)} : ${argent(actuel.prix - avenir[0].prix)} de moins chez ${esc(avenir[0].magasin)}.</span></p>`;
+  } else {
+    h += `<p class="mute" style="margin-top:8px">Aucun rabais annoncé dans les prochaines circulaires déjà publiées (elles sortent en général 1 à 3 jours d'avance).</p>`;
+  }
+  return h;
 }
 
 function ajouter() {
