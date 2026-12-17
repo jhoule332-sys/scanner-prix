@@ -73,6 +73,8 @@ nav.bas button[aria-selected=true]{color:var(--brand);background:var(--brand-sof
 .coche.mag{padding:8px 0;border-bottom:1px solid #eef0f2}.coche.mag>span{flex:1;line-height:1.3}
 .petitlien{font-size:13px;font-weight:400;white-space:nowrap}
 .coche input{width:20px;height:20px;flex:0 0 auto;margin:0}
+.bandeau{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fff7e6;border:1px solid #f5d08a;border-radius:14px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.bandeau .petit{flex:0 0 auto}
 .prixbloc{border:2px solid var(--brand);border-radius:16px;padding:14px;margin-top:4px}
 .etiquette{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
 .big{font:700 44px/1 "Inter Tight",sans-serif;margin:4px 0}
@@ -112,6 +114,11 @@ li.article .paye input{padding:8px;text-align:right}
   <button class="chip" id="lieuChip" aria-label="Changer mon code postal et mon magasin">📍 Où es-tu?</button>
 </header>
 <main>
+
+<div id="bandeauPos" class="bandeau" hidden>
+  <span>📡 <b>Ta position est bloquée.</b> On utilise ton code postal en attendant.<br><span class="mute" style="font-size:13px">Pour l'activer : touche le cadenas 🔒 à gauche de l'adresse, puis Autorisations → Position → Autoriser.</span></span>
+  <button class="petit" id="btnActiverPos">Réessayer</button>
+</div>
 
 <section id="reglages" hidden>
   <h2 id="reglagesTitre">Où fais-tu ton épicerie?</h2>
@@ -284,6 +291,7 @@ const noms = m => { const k = norm(m); return ALIAS[k] || [k.replace(/^(les?|la|
 const rayon = () => Number(lire("rayon", 25)) || 25;
 /* Position : « gps » = là où tu es (le téléphone), « maison » = ton code postal. */
 const cpMaison = () => String(lire("cp", "")).replace(/\s/g, "").toUpperCase();
+if (lire("mode", "gps") === "maison" && !lire("modeChoisi", false)) ecrire("mode", "gps");   // ancien bogue : un refus repassait en « maison »
 const modeGps = () => lire("mode", "gps") === "gps";
 const posGps = () => { const p = lire("pos", null); return modeGps() && p && Date.now() - p.quand < 6 * 3600e3 ? p : null; };
 const cpActif = () => posGps()?.cp || cpMaison();
@@ -291,11 +299,11 @@ const autour = () => { const a = lire("autour2", null); return a && a.cp === cpA
 const distKm = (a, b) => { const R = 6371, r = x => x * Math.PI / 180, dl = r(b.lat - a.lat), dn = r(b.lon - a.lon); return 2 * R * Math.asin(Math.sqrt(Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dn / 2) ** 2)); };
 function origine() { const p = posGps(); if (p) return p; const a = autour(); return a ? { lat: a.lat, lon: a.lon, lieu: a.lieu } : null; }
 let localisation = null;
-async function localiser(force = false) {
+async function localiser(force = false, posDonnee = null) {
   if (!modeGps() || !navigator.geolocation) return null;
   if (localisation) return localisation;
   localisation = (async () => {
-    const pos = await new Promise((ok, non) => navigator.geolocation.getCurrentPosition(ok, non, { enableHighAccuracy: false, maximumAge: 5 * 60e3, timeout: 15e3 }));
+    const pos = posDonnee || await new Promise((ok, non) => navigator.geolocation.getCurrentPosition(ok, non, { enableHighAccuracy: false, maximumAge: 60e3, timeout: 20e3 }));
     const ici = { lat: pos.coords.latitude, lon: pos.coords.longitude };
     const avant = lire("pos", null);
     let p = avant && distKm(avant, ici) < 2 && !force ? { ...avant, ...ici } : null;
@@ -312,16 +320,33 @@ async function localiser(force = false) {
   })();
   try { return await localisation; } finally { localisation = null; }
 }
-async function suivrePosition() {
+let posBloquee = false;
+async function suivrePosition(posDonnee = null) {
   try {
-    const r = await localiser();
+    const r = await localiser(false, posDonnee);
     if (!r) return;
+    posBloquee = false;
     if (r.change) { circListe = null; if (!autour()) await chargerAutour(); }
     rafraichirTout();
     if (r.change && typeof circVueActive === "function" && circVueActive()) chargerCirculaires();
   } catch (e) {
-    if (e && e.code === 1) { ecrire("mode", "maison"); $("modePos").value = "maison"; majLieu(); }   // permission refusée
-  }
+    if (e && e.code === 1) posBloquee = true;   // refusée ou demande fermée : on garde le code postal en attendant
+  } finally { majBandeauPos(); if (typeof majPosInfo === "function") majPosInfo(); }
+}
+/* Suivi continu : tant que l'app est ouverte, la position se met à jour toute seule (ex. en auto vers Joliette). */
+let surveillance = null, derniereMaj = 0;
+function demarrerSuivi() {
+  if (!modeGps() || !navigator.geolocation || surveillance != null || document.hidden) return;
+  suivrePosition();
+  surveillance = navigator.geolocation.watchPosition(pos => {
+    if (Date.now() - derniereMaj < 30e3) return;   // au plus toutes les 30 s
+    derniereMaj = Date.now(); suivrePosition(pos);
+  }, e => { if (e.code === 1) { posBloquee = true; majBandeauPos(); arreterSuivi(); } }, { enableHighAccuracy: false, maximumAge: 60e3 });
+}
+function arreterSuivi() { if (surveillance != null) navigator.geolocation.clearWatch(surveillance); surveillance = null; }
+function majBandeauPos() {
+  const b = $("bandeauPos"); if (!b) return;
+  b.hidden = !(modeGps() && (posBloquee || !navigator.geolocation));
 }
 const choixManuels = () => { const c = lire("choixMagasins", null); if (c) return c; const o = {}; for (const k of lire("exclus", [])) o[k] = false; return o; };
 function infoMagasin(m) {
@@ -448,7 +473,7 @@ $("reglagesOk").addEventListener("click", () => {
   if (/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) ecrire("cp", cp); ecrire("magasin", $("magasin").value.trim()); ecrire("avecMaxi", $("avecMaxi").value); ecrire("rayon", $("rayon").value);
   if (circListe && !circOuverte) afficherMagasins();
   $("reglages").hidden = true; circListe = null; rafraichirTout();
-  if (modeGps()) suivrePosition().then(majPosInfo);
+  if (modeGps()) { arreterSuivi(); demarrerSuivi(); }
   if (derniereRecherche) afficher(...derniereRecherche);
 });
 $("magasin").value = lire("magasin", "");
@@ -459,8 +484,8 @@ function majPosInfo() {
 }
 majPosInfo();
 $("modePos").addEventListener("change", async () => {
-  ecrire("mode", $("modePos").value); majPosInfo(); circListe = null;
-  if (modeGps()) await suivrePosition(); else { if (!autour()) await chargerAutour().catch(() => {}); rafraichirTout(); }
+  ecrire("mode", $("modePos").value); ecrire("modeChoisi", true); majPosInfo(); circListe = null;
+  if (modeGps()) { arreterSuivi(); demarrerSuivi(); } else { arreterSuivi(); majBandeauPos(); if (!autour()) await chargerAutour().catch(() => {}); rafraichirTout(); }
   majPosInfo();
 });
 $("rayon").value = String(rayon());
@@ -1223,9 +1248,9 @@ majLieu();
 dessinerAlertes();
 if (cpActif() && !autour()) chargerAutour().then(rafraichirTout).catch(() => {});
 if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cpMaison())) ouvrirReglages(true);
-if (modeGps() && cpMaison()) suivrePosition().then(majPosInfo);
-let dernierSuivi = Date.now();
-document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - dernierSuivi > 5 * 60e3) { dernierSuivi = Date.now(); suivrePosition(); } });
+$("btnActiverPos").addEventListener("click", () => { posBloquee = false; arreterSuivi(); demarrerSuivi(); });
+document.addEventListener("visibilitychange", () => { if (document.hidden) arreterSuivi(); else demarrerSuivi(); });
+demarrerSuivi();
 }
 </script>
 </body>
