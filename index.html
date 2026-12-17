@@ -8,173 +8,230 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#fff,#22272c);--ink:light-dark(#111,#f2f4f5);--mute:light-dark(#55606a,#9aa4ad);--line:light-dark(#c3cad0,#343b42);--red:#e8251a;--ok:light-dark(#0a7a3d,#4cd88a)}
+:root{color-scheme:light dark;--bg:light-dark(#eef1f4,#121417);--panel:light-dark(#fff,#1e2226);--ink:light-dark(#14171a,#f2f4f5);--mute:light-dark(#5b6670,#9aa4ad);--line:light-dark(#dde2e6,#30363c);--brand:#16a34a;--brand-ink:#fff;--brand-soft:light-dark(#e8f6ee,#163323);--warn:#c2410c;--warn-soft:light-dark(#fdf0e7,#3a2415);--info-soft:light-dark(#eef2f7,#232a31);--red:#dc2626}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2{font-family:"Inter Tight",Inter,sans-serif;line-height:1.05;margin:0}
-h1{font-size:30px}h2{font-size:20px;margin-bottom:10px}
-header{background:#16191c;color:#fff;padding:16px 16px 14px}
-header p{margin:4px 0 0;color:#aab3bb;font-size:14px}
-main{max-width:720px;margin:0 auto;padding:14px 12px 80px;display:grid;gap:14px}
-section{background:var(--panel);border-radius:14px;padding:16px}
-label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
-input,select{width:100%;font:inherit;font-size:16px;padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
-button{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:var(--ink);color:var(--panel);cursor:pointer}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.15;margin:0}
+h1{font-size:20px}h2{font-size:20px;margin-bottom:8px}h3{font-size:17px}
+a{color:light-dark(#0b6b31,#4ade80)}
+.haut{position:sticky;top:0;z-index:10;background:var(--panel);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chip{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:99px;padding:7px 12px;min-height:36px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+main{max-width:640px;margin:0 auto;padding:12px 12px calc(96px + env(safe-area-inset-bottom));display:grid;gap:12px}
+section,.carte-blanche{background:var(--panel);border-radius:16px;padding:16px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button{font:inherit;font-weight:600;min-height:46px;padding:10px 16px;border-radius:12px;border:0;background:var(--ink);color:var(--panel);cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button.primaire{background:var(--brand);color:var(--brand-ink);width:100%;font-size:17px}
 button.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.lienbtn{background:none;border:0;color:light-dark(#0b6b31,#4ade80);padding:0;min-height:0;font-weight:600;text-decoration:underline;font-size:14px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+@media(hover:hover){button:hover{filter:brightness(1.08)}}
+button:active{transform:scale(.98)}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-#video{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#000;display:none}
-.big{font:700 44px/1 "Inter Tight",sans-serif;margin:6px 0}
 .mute{color:var(--mute);font-size:14px}
-.tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;border:1px solid var(--line);margin:2px 4px 2px 0}
-.tag.warn{border-color:var(--red);color:var(--red)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--info-soft);margin:2px 4px 2px 0}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.vert{background:var(--brand-soft);color:light-dark(#0b6b31,#4ade80)}
 ul{list-style:none;padding:0;margin:0}
 li{border-top:1px solid var(--line);padding:10px 0;display:flex;justify-content:space-between;gap:10px;align-items:center}
+li:first-child{border-top:0}
 li b{white-space:nowrap}
-.gain{color:var(--ok);font-weight:700}
-.alerte{border-left:4px solid var(--red);padding:8px 12px;margin-top:10px;background:var(--bg);border-radius:6px}
-details summary{cursor:pointer;font-weight:600;min-height:32px}
+.gain{color:light-dark(#0b6b31,#4ade80);font-weight:700}
+.alerte{border-radius:12px;padding:10px 12px;margin-top:10px;background:var(--warn-soft)}
+.alerte.ok{background:var(--brand-soft)}
+details{border-top:1px solid var(--line);padding:4px 0}
+details:first-of-type{margin-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"›";font-size:22px;color:var(--mute);transform:rotate(90deg);transition:transform .15s}
+details[open]>summary::after{transform:rotate(-90deg)}
 details p{margin:6px 0;font-size:15px}
-#statut{min-height:22px}
-nav.onglets{position:sticky;top:0;z-index:5;display:flex;gap:6px;background:#16191c;padding:0 12px 10px}
-nav.onglets button{flex:1 1 0;min-height:40px;padding:6px 4px;background:#2a3036;color:#dfe4e8;font-size:13px;line-height:1.1}
-[hidden]{display:none!important}
-nav.onglets button[aria-selected=true]{background:#fff;color:#111}
-.magasin{margin-top:14px}.magasin h3{display:flex;justify-content:space-between;gap:10px;margin:0 0 4px;font-size:17px}
-.lien{font-size:14px;margin-right:10px}
-li .petit{min-height:36px;padding:4px 12px;font-size:14px}
-li.pris>span:first-child{text-decoration:line-through;opacity:.6}
-.ok{border-left-color:var(--ok)!important}
+#statut{min-height:20px;margin:8px 0 0}
+#video{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:12px;background:#000;display:none;margin-bottom:10px}
+/* Navigation du bas */
+nav.bas{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav.bas button{flex:1 1 0;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;padding:4px 2px;min-height:54px;border-radius:10px;position:relative}
+nav.bas button .ico{font-size:22px;line-height:1}
+nav.bas button[aria-selected=true]{color:var(--brand);background:var(--brand-soft)}
+.badge{position:absolute;top:2px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:11px;font-weight:700;border-radius:99px;padding:1px 6px;min-width:18px}
+/* Scanner */
+.hero p{margin:0 0 12px}
+.bouton-scan{width:100%;min-height:64px;font-size:18px;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;gap:10px}
+.ou{display:flex;align-items:center;gap:10px;color:var(--mute);font-size:13px;margin:12px 0}.ou::before,.ou::after{content:"";flex:1;border-top:1px solid var(--line)}
+.etapes{counter-reset:e;display:grid;gap:10px}
+.etapes div{display:flex;gap:12px;align-items:flex-start}
+.etapes div::before{counter-increment:e;content:counter(e);flex:0 0 28px;height:28px;border-radius:99px;background:var(--brand-soft);color:light-dark(#0b6b31,#4ade80);font-weight:700;display:grid;place-items:center}
+/* Résultat */
+.verdict{border-radius:14px;padding:12px 14px;font-weight:600;display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+.verdict .ico{font-size:22px;line-height:1.1}
+.v-bon{background:var(--brand-soft)}.v-attends{background:var(--warn-soft)}.v-info{background:var(--info-soft)}
+.prixbloc{border:2px solid var(--brand);border-radius:16px;padding:14px;margin-top:4px}
+.etiquette{font-size:13px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.03em}
+.big{font:700 44px/1 "Inter Tight",sans-serif;margin:4px 0}
+.ligne-magasin{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 0 0}
+.liens{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:14px}
+/* Liste */
+.resume{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.resume .total{font:700 28px/1 "Inter Tight",sans-serif}
+.magasin{margin-top:14px;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.magasin h3{display:flex;justify-content:space-between;gap:10px;margin:2px 0 6px}
+.magasin.maxi{border-color:var(--brand)}
+li.article{align-items:flex-start}
+li.article .coche{display:flex;gap:10px;align-items:flex-start;margin:0;color:inherit;font-size:16px;cursor:pointer}
+li.article input[type=checkbox]{width:24px;height:24px;flex:0 0 auto;accent-color:var(--brand);margin-top:1px}
+li.article.pris .nomart{text-decoration:line-through;opacity:.55}
+li.article .paye{flex:0 0 84px}
+li.article .paye input{padding:8px;text-align:right}
+.imb{font-size:13px;background:var(--brand-soft);border-radius:10px;padding:6px 10px;margin-top:6px}
+.petit{min-height:36px;padding:4px 12px;font-size:14px}
+.x{background:none;color:var(--mute);min-height:32px;padding:0 6px;font-size:18px}
+/* Circulaires */
 .cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.carte{border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:4px;background:var(--panel);text-align:left;color:var(--ink);font-weight:400;min-height:0}
-.carte img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:8px}
+.carte{border:1px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:4px;background:var(--panel);text-align:left;color:var(--ink);font-weight:400;min-height:0}
+.carte img{width:100%;aspect-ratio:1;object-fit:contain;background:#fff;border-radius:10px}
 .carte .prix{font:700 20px/1.1 "Inter Tight",sans-serif}
 .carte .nom{font-size:14px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.carte.ajoute{outline:3px solid var(--ok)}
+.carte.ajoute{outline:3px solid var(--brand)}
+.filtres{display:flex;gap:6px;overflow-x:auto;margin-bottom:10px}
+.filtres button{flex:0 0 auto;min-height:38px;border-radius:99px;padding:6px 14px;font-size:14px}
+[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<header>
-  <h1>Scanner de prix</h1>
-  <p>Scanne un article : prix attendu ici, meilleur prix ailleurs, et tes droits à la caisse.</p>
+<header class="haut">
+  <h1>🛒 Économies</h1>
+  <button class="chip" id="lieuChip" aria-label="Changer mon code postal et mon magasin">📍 Où es-tu?</button>
 </header>
-<nav class="onglets" role="tablist">
-  <button role="tab" data-onglet="scan" aria-selected="true">Scanner</button>
-  <button role="tab" data-onglet="circ" aria-selected="false">Circulaires</button>
-  <button role="tab" data-onglet="panier" aria-selected="false">Panier <span id="nbPanier"></span></button>
-  <button role="tab" data-onglet="imb" aria-selected="false">Imbattables</button>
-</nav>
 <main>
 
-<section data-vue="scan">
-  <h2>Où es-tu?</h2>
-  <div class="two">
-    <div><label for="cp">Code postal</label><input id="cp" autocomplete="postal-code" placeholder="H2X 1Y4" maxlength="7"></div>
-    <div><label for="magasin">Magasin</label><input id="magasin" list="magasins" placeholder="ex. Metro"></div>
-  </div>
-  <datalist id="magasins"></datalist>
+<section id="reglages" hidden>
+  <h2 id="reglagesTitre">Où fais-tu ton épicerie?</h2>
+  <p class="mute" id="reglagesIntro">Pour trouver les circulaires autour de toi. Ces infos restent dans ton téléphone.</p>
+  <label for="cp">Ton code postal</label>
+  <input id="cp" autocomplete="postal-code" placeholder="ex. J0K 2Y0" maxlength="7">
+  <label for="magasin">Ton épicerie habituelle (facultatif)</label>
+  <input id="magasin" list="magasins" placeholder="ex. IGA, Metro, Super C">
+  <datalist id="magasins"><option>IGA</option><option>Metro</option><option>Super C</option><option>Maxi</option><option>Walmart</option><option>Provigo</option><option>Tigre Géant</option><option>Costco</option></datalist>
+  <label for="avecMaxi">As-tu un Maxi près de chez toi?</label>
+  <select id="avecMaxi"><option value="1">Oui : regrouper mes achats au Maxi (Imbattable)</option><option value="0">Non</option></select>
+  <button class="primaire" id="reglagesOk" style="margin-top:14px">C'est parti</button>
 </section>
 
-<section data-vue="scan">
-  <h2>Scanner</h2>
+<!-- ===== Scanner ===== -->
+<section data-vue="scan" class="hero">
+  <h2>Est-ce un bon prix?</h2>
+  <p class="mute">Scanne un article en magasin : on te dit où il est le moins cher et s'il vaut mieux attendre.</p>
   <video id="video" playsinline muted></video>
-  <div class="row" style="margin-top:10px">
-    <button id="btnCam">Ouvrir la caméra</button>
-    <button class="alt" id="btnPhoto">Photo du code</button>
-  </div>
-  <input type="file" id="photo" accept="image/*" capture="environment" hidden>
-  <label for="saisie">Ou tape le code-barres ou le nom</label>
-  <div class="row">
-    <input id="saisie" inputmode="search" placeholder="ex. 06038318 ou fromage cottage">
+  <button class="bouton-scan" id="btnCam"><span aria-hidden="true">📷</span> Scanner un code-barres</button>
+  <div class="ou">ou</div>
+  <div class="row" style="flex-wrap:nowrap">
+    <input id="saisie" inputmode="search" enterkeyhint="search" placeholder="Tape un article : beurre, café…">
     <button id="btnCherche" style="flex:0 0 auto">Chercher</button>
   </div>
+  <button class="lienbtn" id="btnPhoto" style="margin-top:10px">La caméra ne marche pas? Prends le code en photo</button>
+  <input type="file" id="photo" accept="image/*" capture="environment" hidden>
   <p id="statut" class="mute" aria-live="polite"></p>
 </section>
 
 <section id="resultat" data-vue="scan" hidden></section>
 
+<section data-vue="scan" id="commentCa">
+  <h3 style="margin-bottom:10px">Comment ça marche</h3>
+  <div class="etapes">
+    <div><span><b>Scanne ou parcours les circulaires.</b> <span class="mute">On compare tous les magasins autour de toi.</span></span></div>
+    <div><span><b>Ajoute à ta liste.</b> <span class="mute">Elle se classe par magasin. Ce que le Maxi peut égaler y est regroupé.</span></span></div>
+    <div><span><b>En magasin, coche tes articles.</b> <span class="mute">Puis prends ton reçu en photo : on repère les erreurs de prix.</span></span></div>
+  </div>
+</section>
+
+<!-- ===== Circulaires ===== -->
 <section data-vue="circ" hidden>
-  <h2 id="circTitre">Circulaires autour de toi</h2>
-  <div class="row" id="circFiltres" style="margin-bottom:8px">
-    <button class="petit" data-cat="Groceries">Épiceries</button><button class="petit alt" data-cat="Pharmacy">Pharmacies</button><button class="petit alt" data-cat="">Tout</button>
+  <h2 id="circTitre">Circulaires de la semaine</h2>
+  <div class="filtres" id="circFiltres">
+    <button data-cat="Groceries">Épiceries</button><button class="alt" data-cat="Pharmacy">Pharmacies</button><button class="alt" data-cat="">Tout</button>
   </div>
-  <div id="circContenu"><p class="mute">Ouvre cet onglet après avoir entré ton code postal dans « Scanner ».</p></div>
+  <div id="circContenu"><p class="mute">Chargement…</p></div>
 </section>
 
+<!-- ===== Ma liste ===== -->
 <section data-vue="panier" hidden>
-  <h2>Mon épicerie, magasin par magasin</h2>
-  <p id="totalPanier" class="mute"></p>
+  <div class="resume"><h2 style="margin:0">Ma liste</h2><span class="total" id="totalMontant"></span></div>
+  <p id="totalPanier" class="mute" style="margin:4px 0 0"></p>
+  <div id="panierVide">
+    <p style="margin:12px 0 4px"><b>Ta liste est vide.</b></p>
+    <p class="mute" style="margin:0 0 12px">Ajoute des articles depuis le scanner ou les circulaires : ils seront classés par magasin.</p>
+    <div class="row"><button class="primaire" data-aller="circ">📰 Voir les circulaires</button></div>
+  </div>
   <div id="panier"></div>
-  <p id="panierVide" class="mute">Scanne ou cherche des articles, puis touche « Ajouter » sur l'offre que tu veux : ta liste se classe toute seule par magasin. Coche chaque article une fois dans ton chariot, et entre le prix payé pour vérifier ton reçu.</p>
-  <div class="row" style="margin-top:10px">
-    <button class="alt" id="btnCopier">Copier pour la protection de prix</button>
-    <button class="alt" id="btnVider">Vider le panier</button>
-  </div>
-  <p id="copie" class="mute"></p>
 </section>
 
-<section data-vue="panier" hidden>
-  <h2>Optimiser ma tournée</h2>
-  <p class="mute">Combien d'arrêts valent la peine? Compare l'économie au coût de chaque magasin de plus (essence, temps).</p>
-  <div class="two">
-    <div><label for="coutArret">Coût d'un arrêt</label><input id="coutArret" inputmode="decimal" value="4"></div>
-    <div><label for="avecMaxi">Imbattable Maxi</label><select id="avecMaxi"><option value="1">J'ai un Maxi proche</option><option value="0">Pas de Maxi</option></select></div>
-  </div>
-  <div id="tournee" style="margin-top:10px"></div>
-</section>
-
-<section data-vue="panier" hidden>
-  <h2>Vérifier mon reçu (photo)</h2>
-  <p class="mute">Prends ton reçu en photo : l'app lit les prix et les compare à ta liste. La lecture se fait dans ton téléphone, rien n'est envoyé.</p>
-  <label for="recuMagasin">Reçu de quel magasin?</label>
-  <select id="recuMagasin"></select>
-  <div class="row" style="margin-top:10px"><button id="btnRecu">Photographier le reçu</button></div>
-  <input type="file" id="photoRecu" accept="image/*" capture="environment" hidden>
-  <p id="recuStatut" class="mute" aria-live="polite"></p>
-  <div id="recuResultat"></div>
-</section>
-
-<section data-vue="imb" hidden>
-  <h2>Imbattable Maxi : tout faire en un seul arrêt</h2>
-  <p class="mute">Maxi égale le prix d'une circulaire d'un concurrent de ta région pour un article identique. Au lieu de courir les magasins, apporte cette liste au Maxi.</p>
-  <div id="imbListe"></div>
-  <details><summary>Les règles (à confirmer avec ta succursale)</summary>
-    <p>• Concurrents désignés par chaque Maxi : en général Super C, Walmart, Tigre Géant, Metro, IGA. Appelle ta succursale pour la liste exacte.</p>
-    <p>• Article <b>identique</b> : même marque, même format. Fruits, légumes, viandes : même type et même poids.</p>
-    <p>• Preuve : la circulaire du concurrent elle-même (papier ou son application), avec les dates et le format. Les sites tiers peuvent être refusés : ouvre l'app ou le site du concurrent au besoin.</p>
-    <p>• L'offre doit être en vigueur aujourd'hui. Caisse avec un employé, pas de libre-service.</p>
-    <p>• Exclus : marques maison (sauf œufs, beurre, pommes de terre), liquidations, « achetez X obtenez Y », points et prix de programmes de fidélité, erreurs de prix évidentes.</p>
-    <p>• Limite de 4 unités par article.</p>
-    <p class="mute">Source : <a href="https://www.narcity.com/fr/politique-imbattable-maxi-comment-faire/la-politique">Narcity, 2023</a>. La politique peut changer : vérifie sur maxi.ca.</p>
+<section data-vue="panier" hidden id="outilsListe">
+  <details><summary>🚗 Combien de magasins faire?</summary>
+    <p class="mute">On compare 1, 2, 3 ou 4 arrêts : le prix des articles plus le coût de chaque déplacement.</p>
+    <label for="coutArret">Ce que te coûte un arrêt (essence, temps)</label>
+    <input id="coutArret" inputmode="decimal" value="4">
+    <div id="tournee" style="margin-top:10px"></div>
+  </details>
+  <details><summary>🧾 Vérifier mon reçu</summary>
+    <p class="mute">Prends ton reçu en photo : on compare les prix payés à ta liste. Tout se passe dans ton téléphone.</p>
+    <label for="recuMagasin">Reçu de quel magasin?</label>
+    <select id="recuMagasin"></select>
+    <button class="primaire" id="btnRecu" style="margin-top:10px">📷 Photographier le reçu</button>
+    <input type="file" id="photoRecu" accept="image/*" capture="environment" hidden>
+    <p id="recuStatut" class="mute" aria-live="polite"></p>
+    <div id="recuResultat"></div>
+  </details>
+  <details><summary>🏷️ Imbattable Maxi : comment ça marche</summary>
+    <div id="imbListe"></div>
+    <p>• Maxi égale le prix de la circulaire d'un concurrent de ta région (souvent Super C, Walmart, Tigre Géant, Metro, IGA) pour un article <b>identique</b> : même marque, même format.</p>
+    <p>• À la caisse avec un employé, montre la circulaire du concurrent (le lien est dans ta liste). Maximum 4 par article.</p>
+    <p>• Exclus : marques maison (sauf œufs, beurre, pommes de terre), « achetez X obtenez Y », prix membres.</p>
+    <p class="mute">Source : <a href="https://www.narcity.com/fr/politique-imbattable-maxi-comment-faire/la-politique">Narcity, 2023</a>. Confirme avec ta succursale.</p>
+  </details>
+  <details><summary>⚙️ Autres options</summary>
+    <div class="row" style="margin-top:6px">
+      <button class="alt" id="btnCopier">Copier pour la protection de prix</button>
+      <button class="alt" id="btnVider">Vider la liste</button>
+    </div>
+    <p id="copie" class="mute"></p>
   </details>
 </section>
 
-<section data-vue="scan" id="comparateur">
-  <h2>Comparateur de formats</h2>
-  <p class="mute">Litre contre millilitres, kilo contre livre : entre le prix et le format, l'app ramène tout à la même unité.</p>
+<!-- ===== Outils ===== -->
+<section data-vue="outils" hidden id="comparateur">
+  <h2>Quel format est le moins cher?</h2>
+  <p class="mute">Entre le prix et le format de chaque article : 1,89 L contre 500 ml, 1 kg contre 2 lb… On ramène tout à la même unité.</p>
   <div id="compLignes"></div>
-  <div class="row" style="margin-top:8px"><button class="alt" id="compAjout">+ Un format</button></div>
+  <button class="alt" id="compAjout" style="margin-top:8px;width:100%">+ Ajouter un format</button>
   <div id="compUnites"></div>
   <div id="compResultat" style="margin-top:8px"></div>
 </section>
 
-<section data-vue="scan">
-  <h2>Tes droits à la caisse (Québec)</h2>
-  <details open><summary>Prix plus élevé à la caisse</summary>
-    <p>Dans les magasins à lecteur optique : article <b>gratuit</b> s'il est annoncé 15 $ ou moins, sinon <b>prix annoncé moins 15 $</b>. Valable aussi après coup, avec ton reçu, et aux caisses libre-service.</p></details>
-  <details><summary>Article en solde introuvable</summary>
-    <p>Si la circulaire ne donnait pas la quantité exacte (« quantités limitées » ne suffit pas), demande un produit semblable, de valeur égale ou plus élevée, au prix du solde.</p></details>
+<section data-vue="outils" hidden>
+  <h2>Tes droits à la caisse</h2>
+  <details open><summary>La caisse affiche plus que l'étiquette</summary>
+    <p>Article <b>gratuit</b> s'il est annoncé 15 $ ou moins. Sinon, tu paies le <b>prix annoncé moins 15 $</b>. Valable aussi après coup avec ton reçu, et aux caisses libre-service.</p></details>
+  <details><summary>L'article en solde est introuvable</summary>
+    <p>Si la circulaire ne donnait pas la quantité exacte, demande un produit semblable, de valeur égale ou plus élevée, au prix du solde.</p></details>
   <details><summary>Frais pour payer par carte</summary>
     <p>Interdits, même affichés. Le prix annoncé est tout inclus, sauf les taxes.</p></details>
-  <details><summary>Baisse de prix après l'achat</summary>
-    <p>Pas une obligation légale : c'est la politique du magasin. Garde ton reçu et demande l'ajustement.</p></details>
-  <p class="mute">Source : Office de la protection du consommateur — <a href="https://www.opc.gouv.qc.ca/consommateur/sujet/prix-rabais/politique/application">opc.gouv.qc.ca</a></p>
+  <details><summary>Le prix baisse après mon achat</summary>
+    <p>Ce n'est pas une obligation légale : ça dépend de la politique du magasin. Garde ton reçu et demande.</p></details>
+  <p class="mute">Source : <a href="https://www.opc.gouv.qc.ca/consommateur/sujet/prix-rabais/politique/application">Office de la protection du consommateur</a></p>
 </section>
 
-<p class="mute" style="text-align:center">Prix des circulaires : données de Flipp, usage personnel. Produits : Open Food Facts. Vérifie toujours le format et les conditions.</p>
+<p class="mute" style="text-align:center;font-size:12px">Prix : circulaires Flipp (usage personnel) et Open Food Facts. Vérifie toujours le format et les conditions.</p>
 </main>
+
+<nav class="bas" role="tablist" aria-label="Sections">
+  <button role="tab" data-onglet="scan" aria-selected="true"><span class="ico" aria-hidden="true">📷</span>Scanner</button>
+  <button role="tab" data-onglet="circ" aria-selected="false"><span class="ico" aria-hidden="true">📰</span>Circulaires</button>
+  <button role="tab" data-onglet="panier" aria-selected="false"><span class="ico" aria-hidden="true">🛒</span>Ma liste<span class="badge" id="nbPanier" hidden></span></button>
+  <button role="tab" data-onglet="outils" aria-selected="false"><span class="ico" aria-hidden="true">🧰</span>Outils</button>
+</nav>
 
 <script>
 {
@@ -182,6 +239,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const norm = s => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const argent = n => n.toLocaleString("fr-CA", {style: "currency", currency: "CAD"});
+const dateCourte = d => d ? new Date(d + "T12:00").toLocaleDateString("fr-CA", {day: "numeric", month: "short"}) : "";
 const auj = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const lire = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const ecrire = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -190,9 +248,29 @@ let panier = lire("panier", []);
 let courant = null, dernieresOffres = [], derniereRecherche = null;
 
 $("cp").value = lire("cp", "");
+function majLieu() {
+  const cp = String(lire("cp", "")).toUpperCase().replace(/\s/g, "");
+  const m = lire("magasin", "");
+  $("lieuChip").textContent = cp ? `📍 ${cp.slice(0, 3)} ${cp.slice(3)}${m ? " · " + m : ""}` : "📍 Où es-tu?";
+}
+function ouvrirReglages(premiere) {
+  $("reglages").hidden = false;
+  $("reglagesTitre").textContent = premiere ? "Bienvenue! Où fais-tu ton épicerie?" : "Mes réglages";
+  $("reglagesOk").textContent = premiere ? "C'est parti" : "Enregistrer";
+  window.scrollTo(0, 0);
+}
+$("lieuChip").addEventListener("click", () => $("reglages").hidden ? ouvrirReglages(false) : ($("reglages").hidden = true));
+$("reglagesOk").addEventListener("click", () => {
+  const cp = $("cp").value.replace(/\s/g, "").toUpperCase();
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) { $("cp").focus(); $("cp").setCustomValidity("Code postal complet, ex. J0K 2Y0"); $("cp").reportValidity(); return; }
+  $("cp").setCustomValidity("");
+  ecrire("cp", cp); ecrire("magasin", $("magasin").value.trim()); ecrire("avecMaxi", $("avecMaxi").value);
+  $("reglages").hidden = true; majLieu(); circListe = null; dessinerPanier();
+  if (derniereRecherche) afficher(...derniereRecherche);
+});
 $("magasin").value = lire("magasin", "");
 $("cp").addEventListener("change", () => ecrire("cp", $("cp").value));
-$("magasin").addEventListener("change", () => ecrire("magasin", $("magasin").value));
+$("magasin").addEventListener("change", () => { ecrire("magasin", $("magasin").value); majLieu(); });
 const statut = t => { $("statut").textContent = t; };
 
 /* Conditions qui rendent un prix non comparable à un prix unitaire simple. */
@@ -215,7 +293,7 @@ async function produitParCode(code) {
 
 async function circulaires(requete) {
   const cp = $("cp").value.replace(/\s/g, "").toUpperCase();
-  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) throw new Error("Entre ton code postal complet (ex. H2X1Y4).");
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) throw new Error("Entre ton code postal : touche 📍 en haut de l'écran.");
   ecrire("cp", $("cp").value);
   const r = await fetch(`https://backflipp.wishabi.com/flipp/items/search?locale=fr-ca&postal_code=${cp}&q=${encodeURIComponent(requete)}`);
   const d = await r.json();
@@ -408,93 +486,101 @@ async function chercher(entree) {
   }
 }
 
+/* Analyse : faut-il acheter maintenant ou attendre? */
+function analyser(requete, actuel, avenirFlipp) {
+  const hi = historiquePour(requete);
+  const vus = new Set();
+  const avenir = [...avenirFlipp, ...(hi?.avenir || [])]
+    .filter(o => { const k = norm(o.magasin) + o.prix + o.depuis; if (vus.has(k)) return false; vus.add(k); return true; })
+    .sort((a, b) => a.prix - b.prix);
+  const dernier = hi && actuel ? (hi.derniers[norm(actuel.magasin)] || Object.values(hi.derniers).sort((x, y) => y.au.localeCompare(x.au))[0]) : null;
+  const suiviDepuis = hi?.depuis || historique?.depuis;
+  const assezDHistorique = suiviDepuis && (Date.now() - new Date(suiviDepuis + "T12:00")) / 864e5 >= 21;
+  let v;
+  if (!actuel) {
+    v = avenir.length
+      ? { type: "attends", ico: "⏳", texte: `Pas en solde maintenant. <b>En solde dès le ${dateCourte(avenir[0].depuis)}</b> : ${argent(avenir[0].prix)} chez ${esc(avenir[0].magasin)}.` }
+      : { type: "info", ico: "ℹ️", texte: `Pas en solde autour de toi cette semaine. Le prix normal s'applique.` };
+  } else if (avenir.length && avenir[0].prix < actuel.prix - 0.009) {
+    v = { type: "attends", ico: "⏳", texte: `<b>Attends le ${dateCourte(avenir[0].depuis)}</b> : ${argent(avenir[0].prix)} chez ${esc(avenir[0].magasin)}, soit ${argent(actuel.prix - avenir[0].prix)} de moins.` };
+  } else if (dernier && actuel.prix <= dernier.prix + 0.009) {
+    v = { type: "bon", ico: "✅", texte: `<b>Bon prix</b> : de retour au prix de son dernier spécial (${argent(dernier.prix)}).` };
+  } else if (assezDHistorique && hi?.j365 && actuel.prix <= hi.j365.prix + 0.009) {
+    v = { type: "bon", ico: "✅", texte: `<b>Excellent prix</b> : le plus bas vu depuis le ${dateCourte(suiviDepuis)}. Bon moment pour faire des réserves.` };
+  } else if (hi?.j90 && actuel.prix > hi.j90.prix + 0.009) {
+    v = { type: "attends", ico: "⏳", texte: `<b>Pas son meilleur prix</b> : il a déjà été à ${argent(hi.j90.prix)} ces 3 derniers mois. Attends si tu peux.` };
+  } else {
+    v = { type: "bon", ico: "✅", texte: `<b>En solde cette semaine</b>, jusqu'au ${dateCourte(actuel.jusqua)}` };
+  }
+  return { hi, avenir, dernier, verdict: v, suiviDepuis };
+}
+
+function detailsHistorique(a) {
+  const { hi, avenir, dernier, suiviDepuis } = a;
+  const ligne = (titre, b) => b ? `<li><span>${titre}<br><span class="mute">${esc(b.magasin)}, ${dateCourte(b.du)}</span></span><b>${argent(b.prix)}</b></li>` : `<li><span>${titre}</span><span class="mute">bientôt</span></li>`;
+  let h = `<ul>${ligne("Meilleur prix · 30 jours", hi?.j30)}${ligne("Meilleur prix · 3 mois", hi?.j90)}${ligne("Meilleur prix · 1 an", hi?.j365)}${dernier ? ligne("Dernier spécial terminé", { ...dernier, du: dernier.au }) : ""}</ul>`;
+  if (avenir.length) h += `<p style="margin-top:10px"><b>Rabais à venir</b></p><ul>${avenir.slice(0, 4).map(o => `<li><span>${esc(o.magasin)}<br><span class="mute">dès le ${dateCourte(o.depuis)}</span></span><b>${argent(o.prix)}</b></li>`).join("")}</ul>`;
+  else h += `<p class="mute">Aucun rabais annoncé dans les prochaines circulaires (elles sortent 1 à 3 jours d'avance).</p>`;
+  h += `<p class="mute" style="font-size:13px">Prix suivis chaque jour depuis le ${dateCourte(suiviDepuis)} : l'historique se remplit avec le temps.</p>`;
+  return h;
+}
+
 function afficher(produit, requete, toutes) {
   const offres = toutes.filter(o => !o.avenir);
   const magasin = norm($("magasin").value);
   const simples = offres.filter(o => !o.cond.length);
   const ici = offres.filter(o => magasin && norm(o.magasin).includes(magasin)).sort((a, b) => a.prix - b.prix);
   const iciSimple = ici.find(o => !o.cond.length) || ici[0] || null;
-  const meilleur = simples.slice().sort((a, b) => a.prix - b.prix)[0] || null;
+  const meilleur = simples.slice().sort((a, b) => a.prix - b.prix)[0] || iciSimple || offres.slice().sort((a, b) => a.prix - b.prix)[0] || null;
   dernieresOffres = offres;
   derniereRecherche = [produit, requete, toutes];
   produitCourant = produit;
   courant = { nom: produit ? [produit.marque, produit.nom].filter(Boolean).join(" ") : requete, format: produit?.format || "", attendu: iciSimple?.prix ?? null, offre: iciSimple, magasin: $("magasin").value.trim() };
+  const an = analyser(requete, meilleur, toutes.filter(o => o.avenir));
+  const idx = o => offres.indexOf(o);
 
-  let h = `<h2>${esc(courant.nom)}${courant.format ? ` <span class="mute">${esc(courant.format)}</span>` : ""}</h2>`;
-  if (iciSimple) {
-    h += `<p class="mute">Prix attendu chez ${esc(iciSimple.magasin)} (circulaire jusqu'au ${esc(iciSimple.jusqua)})</p>
-          <div class="big">${argent(iciSimple.prix)}</div>${unite(iciSimple)}
-          <p class="mute">${esc(iciSimple.nom)}</p>
-          ${iciSimple.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}
-          ${iciSimple.histoire ? `<span class="tag">${esc(iciSimple.histoire)}</span>` : ""}
-          <div style="margin-top:6px">${liens(iciSimple)}</div>
-          <div class="alerte">Si la tablette ou la caisse affiche plus que ${argent(iciSimple.prix)} : ${iciSimple.prix <= 15 ? "l'article doit être <b>gratuit</b>" : `tu paies <b>${argent(iciSimple.prix - 15)}</b> (prix annoncé moins 15 $)`}. Introuvable? Demande un produit équivalent au même prix.</div>`;
-  } else if ($("magasin").value.trim()) {
-    h += `<p>Pas en circulaire chez <b>${esc($("magasin").value)}</b> cette semaine : le prix normal s'applique.</p>`;
-  } else {
-    h += `<p class="mute">Indique ton magasin plus haut pour voir le prix attendu ici.</p>`;
+  let h = `<h2 style="margin-bottom:2px">${esc(courant.nom)}</h2>${courant.format ? `<span class="mute">${esc(courant.format)}</span>` : ""}`;
+  h += `<div class="verdict v-${an.verdict.type}"><span class="ico" aria-hidden="true">${an.verdict.ico}</span><span>${an.verdict.texte}</span></div>`;
+
+  if (meilleur) {
+    const imb = imbattable(meilleur).ok && avecMaxi();
+    h += `<div class="prixbloc">
+      <div class="etiquette">Meilleur prix autour de toi</div>
+      <div class="big">${argent(meilleur.prix)}</div>
+      <div><b>chez ${esc(meilleur.magasin)}</b> <span class="mute">· jusqu'au ${dateCourte(meilleur.jusqua)}</span> ${unite(meilleur)}</div>
+      <div class="mute" style="font-size:13px;margin-top:2px">${esc(meilleur.nom)}</div>
+      <div>${meilleur.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}${imb ? `<span class="tag vert">🏷️ Le Maxi peut l'égaler</span>` : ""}</div>
+      <button class="primaire" data-ajout="${idx(meilleur)}" style="margin-top:12px">🛒 Ajouter à ma liste</button>
+      <div class="liens">${liens(meilleur)}</div>
+    </div>`;
+    if (magasin) {
+      if (iciSimple && iciSimple !== meilleur) h += `<div class="ligne-magasin"><span>Chez <b>${esc(iciSimple.magasin)}</b> : ${argent(iciSimple.prix)} <span class="mute">(+${argent(iciSimple.prix - meilleur.prix)})</span></span><button class="petit alt" data-ajout="${idx(iciSimple)}">Ajouter</button></div>`;
+      else if (!iciSimple) h += `<p class="mute" style="margin:10px 0 0">Pas en solde chez ${esc($("magasin").value)} cette semaine.</p>`;
+    }
   }
-  if (meilleur && (!iciSimple || meilleur.prix < iciSimple.prix - 0.009)) {
-    const eco = iciSimple ? ` — <span class="gain">${argent(iciSimple.prix - meilleur.prix)} de moins</span>` : "";
-    h += `<p style="margin-top:12px">Meilleur prix autour de toi : <b>${argent(meilleur.prix)}</b> ${unite(meilleur)} chez ${esc(meilleur.magasin)}${eco}. <span class="mute">${imbattable(meilleur).ok ? `<span class="tag">Imbattable Maxi possible</span>` : ""}</span></p><div class="row"><span>${liens(meilleur)}</span><button class="petit" data-ajout="${offres.indexOf(meilleur)}" style="flex:0 0 auto">Ajouter (${esc(meilleur.magasin)})</button></div>`;
-  }
-  h += blocHistorique(requete, meilleur || iciSimple, toutes.filter(o => o.avenir));
-  const autres = offres.filter(o => o !== iciSimple).sort((a, b) => a.prix - b.prix).slice(0, 8);
+
+  h += `<button class="alt" id="btnSouhait" style="width:100%;margin-top:12px">🔔 M'avertir quand le prix baisse</button><p id="souhaitInfo" class="mute"></p>`;
+
+  const autres = offres.filter(o => o !== meilleur).sort((a, b) => a.prix - b.prix).slice(0, 8);
+  if (autres.length) h += `<details><summary>Comparer les magasins (${autres.length + 1})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br><span class="mute">${esc(o.nom)}</span><br>${unite(o)}</span><span style="text-align:right"><b>${argent(o.prix)}</b><br><button class="petit alt" data-ajout="${idx(o)}" style="margin-top:4px">Ajouter</button></span></li>`).join("")}</ul></details>`;
+
   const parUnite = offres.filter(o => prixUnite(o) && !o.cond.length);
   const typeDominant = ["masse", "volume", "unite"].map(t => [t, parUnite.filter(o => prixUnite(o).type === t)]).sort((x, y) => y[1].length - x[1].length)[0];
   const classement = typeDominant[1].slice().sort((a, b) => prixUnite(a).valeur - prixUnite(b).valeur);
-  const meilleurUnite = classement.length > 1 ? classement[0] : null;
-  if (meilleurUnite) {
-    h += `<h3 style="margin-top:16px">Le moins cher à l'unité</h3>${selecteurUnites()}<ul>${classement.slice(0, 6).map((o, i) => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)} · ${argent(o.prix)} le format</span>${i === 0 ? ` <span class="tag">le moins cher</span>` : ` <span class="mute">+${Math.round((prixUnite(o).valeur / prixUnite(classement[0]).valeur - 1) * 100)} %</span>`}</span><b>${argent(prixUnite(o).valeur)}/${prixUnite(o).unite}</b></li>`).join("")}</ul>`;
-    if (meilleurUnite !== meilleur) h += `<p class="mute">Le prix le plus bas n'est pas toujours le meilleur : compare au ${prixUnite(meilleurUnite).unite}.</p>`;
-  }
-  if (autres.length) h += `<details><summary>Autres circulaires (${autres.length})</summary><ul>${autres.map(o => `<li><span>${esc(o.magasin)} · <span class="mute">${esc(o.nom)}</span> ${o === meilleurUnite ? `<span class="tag">meilleur au poids</span>` : ""} ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}<br>${liens(o)}</span><span style="text-align:right"><b>${argent(o.prix)}</b><br>${unite(o)}<br><button class="petit alt" data-ajout="${offres.indexOf(o)}">Ajouter</button></span></li>`).join("")}</ul></details>`;
-  if (!offres.length) h += `<p class="mute">Aucune circulaire autour de toi pour cet article cette semaine.</p>`;
-  h += `<div class="row" style="margin-top:12px"><button class="alt" id="btnSouhait">Surveiller ce prix</button></div><p id="souhaitInfo" class="mute"></p>`;
-  h += `<div class="row" style="margin-top:12px"><button id="btnAjout">${iciSimple ? `Ajouter (${esc(iciSimple.magasin)})` : "Ajouter au panier (prix normal)"}</button></div>`;
+  if (classement.length > 1) h += `<details><summary>Le moins cher au ${prixUnite(classement[0]).unite}</summary>${selecteurUnites()}<ul>${classement.slice(0, 6).map((o, i) => `<li><span>${esc(o.magasin)}<br><span class="mute">${esc(o.nom)} · ${argent(o.prix)}</span></span><span style="text-align:right"><b>${argent(prixUnite(o).valeur)}/${prixUnite(o).unite}</b><br>${i === 0 ? `<span class="tag vert">le moins cher</span>` : `<span class="mute">+${Math.round((prixUnite(o).valeur / prixUnite(classement[0]).valeur - 1) * 100)} %</span>`}</span></li>`).join("")}</ul></details>`;
+
+  h += `<details><summary>Historique des prix</summary>${detailsHistorique(an)}</details>`;
+  const ref = iciSimple || meilleur;
+  if (ref) h += `<details><summary>Si la caisse affiche plus que ${argent(ref.prix)}</summary><p>${ref.prix <= 15 ? "L'article doit t'être donné <b>gratuitement</b>." : `Tu paies <b>${argent(ref.prix - 15)}</b> (prix annoncé moins 15 $).`} C'est la politique d'exactitude des prix au Québec. Article introuvable? Demande un équivalent au même prix.</p></details>`;
+  if (!offres.length && !an.avenir.length) h += `<button class="alt" id="btnAjout" style="width:100%;margin-top:10px">Ajouter à ma liste quand même</button>`;
+
   $("resultat").innerHTML = h;
   $("resultat").hidden = false;
-  $("btnAjout").addEventListener("click", () => ajouter(iciSimple));
-  $("btnSouhait").addEventListener("click", () => surveiller(requete, meilleur || iciSimple));
-  $("resultat").querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => ajouter(dernieresOffres[+b.dataset.ajout])));
+  $("commentCa").hidden = true;
+  $("btnAjout")?.addEventListener("click", () => ajouter(null));
+  $("btnSouhait").addEventListener("click", () => surveiller(requete, meilleur));
+  $("resultat").querySelectorAll("[data-ajout]").forEach(b => b.addEventListener("click", () => { ajouter(dernieresOffres[+b.dataset.ajout]); b.textContent = "✓ Ajouté"; b.classList.add("alt"); }));
   $("resultat").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
-}
-
-const dateCourte = d => d ? new Date(d + "T12:00").toLocaleDateString("fr-CA", {day: "numeric", month: "short"}) : "";
-function blocHistorique(requete, actuel, avenirFlipp) {
-  const hi = historiquePour(requete);
-  let h = `<h3 style="margin-top:16px">Historique des prix autour de toi</h3>`;
-  if (hi) {
-    const ligne = (titre, b) => b ? `<li><span>${titre} · <span class="mute">${esc(b.magasin)}, ${dateCourte(b.du)}</span></span><b>${argent(b.prix)}</b></li>` : `<li><span>${titre}</span><span class="mute">pas encore de données</span></li>`;
-    h += `<ul>${ligne("Meilleur prix 30 jours", hi.j30)}${ligne("Meilleur prix 3 mois", hi.j90)}${ligne("Meilleur prix 1 an", hi.j365)}</ul>`;
-    /* Retour au prix du dernier spécial déjà vu (même magasin d'abord, sinon le plus récent ailleurs). */
-    const dernier = actuel ? (hi.derniers[norm(actuel.magasin)] || Object.values(hi.derniers).sort((x, y) => y.au.localeCompare(x.au))[0]) : null;
-    if (dernier && actuel) {
-      if (actuel.prix <= dernier.prix + 0.009)
-        h += `<div class="alerte ok"><b>De retour au prix de son dernier spécial</b> : ${argent(actuel.prix)} maintenant, contre ${argent(dernier.prix)} chez ${esc(dernier.magasin)} (spécial terminé le ${dateCourte(dernier.au)}).${actuel.prix < dernier.prix - 0.009 ? ` <span class="gain">Encore ${argent(dernier.prix - actuel.prix)} de moins.</span>` : ""}</div>`;
-      else
-        h += `<p class="mute">Dernier spécial vu : ${argent(dernier.prix)} chez ${esc(dernier.magasin)}, terminé le ${dateCourte(dernier.au)}. Le prix actuel est ${argent(actuel.prix - dernier.prix)} plus haut.</p>`;
-    }
-    const an = hi.j365?.prix;
-    if (actuel && an != null) {
-      if (actuel.prix <= an + 0.009) h += `<div class="alerte" style="border-color:#16a34a">Le prix actuel (${argent(actuel.prix)}) est le <b>plus bas vu</b> depuis le début du suivi : bon moment pour acheter ou faire des réserves.</div>`;
-      else if (hi.j90 && actuel.prix > hi.j90.prix + 0.009) h += `<div class="alerte">Il a déjà été à <b>${argent(hi.j90.prix)}</b> ces 3 derniers mois. Si tu peux attendre, il reviendra probablement en solde.</div>`;
-    }
-    h += `<p class="mute" style="font-size:.85em">Suivi depuis le ${dateCourte(hi.depuis)} : les périodes de 3 mois et 1 an se remplissent au fil des semaines.</p>`;
-  } else {
-    h += `<p class="mute">Pas encore d'historique pour cet article${historique?.depuis ? ` (suivi depuis le ${dateCourte(historique.depuis)})` : ""}.</p>`;
-  }
-  const vus = new Set();
-  const avenir = [...avenirFlipp, ...(hi?.avenir || [])]
-    .filter(o => { const k = norm(o.magasin) + o.prix + o.depuis; if (vus.has(k)) return false; vus.add(k); return true; })
-    .sort((a, b) => a.prix - b.prix);
-  if (avenir.length) {
-    h += `<h3 style="margin-top:16px">Rabais à venir</h3><ul>${avenir.slice(0, 5).map(o => `<li><span>${esc(o.magasin)} · <span class="mute">dès le ${dateCourte(o.depuis)}${o.nom ? " · " + esc(o.nom) : ""}</span> ${o.cond.map(c => `<span class="tag warn">${esc(c)}</span>`).join("")}</span><b>${argent(o.prix)}</b></li>`).join("")}</ul>`;
-    if (actuel && avenir[0].prix < actuel.prix - 0.009) h += `<p><span class="gain">Attends le ${dateCourte(avenir[0].depuis)} : ${argent(actuel.prix - avenir[0].prix)} de moins chez ${esc(avenir[0].magasin)}.</span></p>`;
-  } else {
-    h += `<p class="mute" style="margin-top:8px">Aucun rabais annoncé dans les prochaines circulaires déjà publiées (elles sortent en général 1 à 3 jours d'avance).</p>`;
-  }
-  return h;
 }
 
 /* Liste de souhaits : prépare un bloc pour config/souhaits.toml du Chasseur (alerte ntfy chaque matin). */
@@ -547,30 +633,40 @@ const lieu = a => (admissibleMaxi(a) && !a.horsMaxi ? "Maxi" : a.magasin);
 
 function dessinerPanier() {
   $("panierVide").hidden = panier.length > 0;
-  $("nbPanier").textContent = panier.length ? `(${panier.length})` : "";
+  $("nbPanier").textContent = panier.length; $("nbPanier").hidden = !panier.length;
   const total = panier.reduce((s, a) => s + (a.attendu ?? 0), 0);
   const aReclamer = panier.reduce((s, a) => s + (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009 ? compensation(a.paye, a.attendu) : 0), 0);
   const magasins = [...new Set(panier.map(lieu))].sort((x, y) => (x === "Maxi" ? -1 : y === "Maxi" ? 1 : x.localeCompare(y)));
   const nbImb = panier.filter(a => lieu(a) === "Maxi" && !/maxi/.test(norm(a.magasin))).length;
-  $("totalPanier").innerHTML = panier.length ? `${panier.length} articles · ${magasins.length} magasin${magasins.length > 1 ? "s" : ""} · total attendu ${argent(total)}${aReclamer ? ` · à réclamer ${argent(aReclamer)}` : ""}${nbImb ? `<br><span class="gain">${nbImb} article${nbImb > 1 ? "s" : ""} déplacé${nbImb > 1 ? "s" : ""} au Maxi grâce à Imbattable.</span>` : ""}` : "";
+  const restants = panier.filter(a => !a.pris).length;
+  $("totalMontant").textContent = panier.length ? argent(total) : "";
+  $("totalPanier").innerHTML = panier.length
+    ? `${panier.length} article${panier.length > 1 ? "s" : ""} · ${magasins.length} magasin${magasins.length > 1 ? "s" : ""}${restants < panier.length ? ` · ${restants} à prendre` : ""}${nbImb ? `<br><span class="gain">🏷️ ${nbImb} article${nbImb > 1 ? "s" : ""} regroupé${nbImb > 1 ? "s" : ""} au Maxi (Imbattable) : un arrêt de moins.</span>` : ""}${aReclamer ? `<br><span class="gain">💰 ${argent(aReclamer)} à réclamer pour erreurs de prix.</span>` : ""}`
+    : "";
   const auj_ = auj();
   $("panier").innerHTML = magasins.map(m => {
     const items = panier.filter(a => lieu(a) === m);
     const sous = items.reduce((s, a) => s + (a.attendu ?? 0), 0);
-    return `<div class="magasin"><h3><span>${esc(m)}</span><span>${argent(sous)}</span></h3><ul>${items.map(a => {
+    const maxiImb = m === "Maxi" && items.some(a => !/maxi/.test(norm(a.magasin)));
+    return `<div class="magasin${m === "Maxi" ? " maxi" : ""}"><h3><span>${esc(m)}</span><span>${argent(sous)}</span></h3>
+      ${maxiImb ? `<p class="mute" style="margin:0 0 4px;font-size:13px">Pour les articles 🏷️ : à la caisse avec un employé, montre la circulaire du concurrent et demande l'Imbattable.</p>` : ""}
+      <ul>${items.map(a => {
       const imb = m === "Maxi" && !/maxi/.test(norm(a.magasin));
       let verdict = "";
-      if (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009) verdict = `<div class="gain">${imb ? "Pas égalé ou erreur" : "Erreur de prix"} : ${imb ? "redemande l'Imbattable à la caisse" : `réclame ${argent(compensation(a.paye, a.attendu))}`}</div>`;
-      else if (a.paye != null && a.attendu != null) verdict = `<div class="mute">Prix correct</div>`;
-      const expire = a.jusqua && a.jusqua < auj_ ? ` <span class="tag warn">solde terminé</span>` : (a.jusqua ? ` <span class="mute">jusqu'au ${dateCourte(a.jusqua)}</span>` : "");
-      const bandeau = imb
-        ? `<div class="alerte ok" style="margin:6px 0;padding:6px 10px"><b>Imbattable</b> : demande le prix de <b>${esc(a.magasin)}</b> à la caisse (caisse avec employé, max 4). ${a.lien ? `<a href="${esc(a.lien)}" target="_blank" rel="noopener">Montrer la circulaire ${esc(a.magasin)}</a> · ` : ""}<a href="${esc(lienMagasin(a.magasin, a.recherche || a.nom))}" target="_blank" rel="noopener">Site ${esc(a.magasin)}</a></div><button class="petit alt" data-horsmaxi="${a.id}">Acheter plutôt chez ${esc(a.magasin)}</button>`
-        : (a.horsMaxi && admissibleMaxi(a) ? `<button class="petit alt" data-versmaxi="${a.id}">Prendre au Maxi (Imbattable)</button>` : "");
-      return `<li class="${a.pris ? "pris" : ""}"><span><label style="display:flex;gap:8px;align-items:flex-start;margin:0;color:inherit;font-size:16px"><input type="checkbox" data-pris="${a.id}" ${a.pris ? "checked" : ""} style="width:22px;height:22px;flex:0 0 auto"> <span>${esc(a.nom)}<br><span class="mute">${a.attendu != null ? argent(a.attendu) : "prix normal"}${imb ? ` (prix ${esc(a.magasin)})` : ""}</span>${expire}</span></label>
-        ${bandeau}${!imb && a.lien ? `<a class="lien" href="${esc(a.lien)}" target="_blank" rel="noopener">Circulaire</a>` : ""}${!imb ? `<a class="lien" href="${esc(lienMagasin(a.magasin, a.recherche || a.nom))}" target="_blank" rel="noopener">Site</a>` : ""}<button class="petit alt" data-retirer="${a.id}">Retirer</button>${verdict}</span>
-        <span style="flex:0 0 96px"><label for="p${a.id}" style="margin:0">Payé</label><input id="p${a.id}" data-id="${a.id}" inputmode="decimal" placeholder="0,00" value="${a.paye ?? ""}"></span></li>`;
+      if (a.paye != null && a.attendu != null && a.paye > a.attendu + 0.009) verdict = `<div class="gain" style="font-size:14px">${imb ? "⚠️ Pas égalé : redemande l'Imbattable" : `⚠️ Erreur de prix : réclame ${argent(compensation(a.paye, a.attendu))}`}</div>`;
+      else if (a.paye != null && a.attendu != null) verdict = `<div class="mute">✓ Prix correct</div>`;
+      const fin = a.jusqua && a.jusqua < auj_ ? `<span class="tag warn">solde terminé</span>` : (a.jusqua ? `<span class="mute"> · jusqu'au ${dateCourte(a.jusqua)}</span>` : "");
+      const imbBloc = imb
+        ? `<div class="imb">🏷️ <b>Imbattable</b> au prix de ${esc(a.magasin)} · ${a.lien ? `<a href="${esc(a.lien)}" target="_blank" rel="noopener">Voir la circulaire ${esc(a.magasin)}</a> · ` : ""}<button class="lienbtn" data-horsmaxi="${a.id}">Acheter chez ${esc(a.magasin)}</button></div>`
+        : (a.horsMaxi && admissibleMaxi(a) ? `<div><button class="lienbtn" data-versmaxi="${a.id}">🏷️ Prendre plutôt au Maxi (Imbattable)</button></div>` : (a.lien ? `<div style="font-size:14px;margin-top:2px"><a href="${esc(a.lien)}" target="_blank" rel="noopener">Voir la circulaire</a></div>` : ""));
+      return `<li class="article${a.pris ? " pris" : ""}"><span style="flex:1">
+          <label class="coche"><input type="checkbox" data-pris="${a.id}" ${a.pris ? "checked" : ""} aria-label="Pris"><span class="nomart">${esc(a.nom)}<br><b>${a.attendu != null ? argent(a.attendu) : "prix normal"}</b>${fin}</span></label>
+          ${imbBloc}${verdict}</span>
+        ${a.pris || a.paye != null ? `<span class="paye"><label for="p${a.id}" style="margin:0;font-size:12px">Payé ?</label><input id="p${a.id}" data-id="${a.id}" inputmode="decimal" placeholder="${a.attendu != null ? a.attendu.toFixed(2).replace(".", ",") : "—"}" value="${a.paye ?? ""}"></span>` : ""}
+        <button class="x" data-retirer="${a.id}" aria-label="Retirer ${esc(a.nom)}">✕</button></li>`;
     }).join("")}</ul></div>`;
   }).join("");
+  $("outilsListe").dataset.vide = panier.length ? "" : "1";
   dessinerImbattables();
   dessinerTournee();
   dessinerCirculairesCompte();
@@ -713,7 +809,7 @@ const https = u => String(u || "").replace(/^http:/, "https:");
 let circCat = "Groceries", circListe = null, circOuverte = null;
 async function chargerCirculaires() {
   const cp = $("cp").value.replace(/\s/g, "").toUpperCase();
-  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) { $("circContenu").innerHTML = `<p class="mute">Entre ton code postal complet dans l'onglet Scanner.</p>`; return; }
+  if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(cp)) { $("circContenu").innerHTML = `<p class="mute">Entre ton code postal : touche 📍 en haut.</p>`; return; }
   $("circContenu").innerHTML = `<p class="mute">Chargement des circulaires…</p>`;
   try {
     const d = await (await fetch(`https://backflipp.wishabi.com/flipp/flyers?locale=fr-ca&postal_code=${cp}`)).json();
@@ -783,9 +879,11 @@ $("circContenu").addEventListener("click", e => {
 $("circFiltres").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (!b) return; circCat = b.dataset.cat; afficherMagasins(); });
 
 /* Onglets */
-document.querySelectorAll("nav.onglets button").forEach(b => b.addEventListener("click", () => {
-  document.querySelectorAll("nav.onglets button").forEach(x => x.setAttribute("aria-selected", x === b));
-  document.querySelectorAll("[data-vue]").forEach(sec => { sec.hidden = sec.dataset.vue !== b.dataset.onglet || (sec.id === "resultat" && !sec.innerHTML); });
+function allerA(onglet) { document.querySelector(`nav.bas [data-onglet="${onglet}"]`)?.click(); }
+document.addEventListener("click", e => { const a = e.target.closest("[data-aller]"); if (a) allerA(a.dataset.aller); });
+document.querySelectorAll("nav.bas button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll("nav.bas button").forEach(x => x.setAttribute("aria-selected", x === b));
+  document.querySelectorAll("[data-vue]").forEach(sec => { sec.hidden = sec.dataset.vue !== b.dataset.onglet || (sec.id === "resultat" && !sec.innerHTML) || (sec.id === "commentCa" && !!$("resultat").innerHTML); });
   if (b.dataset.onglet === "circ" && !circListe) chargerCirculaires();
   window.scrollTo(0, 0);
 }));
@@ -872,6 +970,8 @@ $("saisie").addEventListener("keydown", e => { if (e.key === "Enter") chercher($
 
 $("magasins").innerHTML = ["Metro","IGA","Maxi","Super C","Provigo","Walmart","Costco","Canadian Tire","Pharmaprix","Jean Coutu","Dollarama","Best Buy","Rona","Home Depot","Adonis","Avril"].map(m => `<option value="${m}">`).join("");
 dessinerPanier();
+majLieu();
+if (!/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(String(lire("cp", "")).toUpperCase().replace(/\s/g, ""))) ouvrirReglages(true);
 }
 </script>
 </body>
